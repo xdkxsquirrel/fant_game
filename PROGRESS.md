@@ -33,3 +33,10 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core_strict_options` (`INTERFACE`)
   * `SDL3::SDL3`
   * `fant_copy_runtime_dlls(target_name)` function
+
+### Workflow Migration — GitHub Issues & Pull Request Protocol
+* **Date:** 2026-12-10
+* **Changes:**
+  * Replaced local `tasks/*.md` backlog with GitHub Issues (`#1`–`#10`) using labels (`agent-task`, `status:todo|in-progress|in-review|blocked`, `priority:*`, `agent:*`, `epic:*`).
+  * Updated `AGENTS.md` Planner Mode and Worker Mode to select/lock issues via `gh issue`, work on `feat/issue-<N>-<slug>` branches, open Pull Requests with `Closes #<N>`, and post Execution Logs as issue comments.
+  * Replaced `tasks/_TEMPLATE.md` with `.github/ISSUE_TEMPLATE/agent-task.md`, added `CLAUDE.md` importing `@AGENTS.md`, and removed legacy `tasks/`.
