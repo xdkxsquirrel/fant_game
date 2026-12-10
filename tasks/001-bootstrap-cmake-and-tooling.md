@@ -1,17 +1,17 @@
 ---
 id: "001"
 title: "Bootstrap CMake build system, CTest harness, and project state files"
-status: todo
+status: done
 priority: high
 depends_on: []
-assigned_agent: ""
+assigned_agent: "antigravity"
 verify_cmd: "cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build -j && ctest --test-dir build --output-on-failure"
 context_files:
   - "CMakeLists.txt"
   - "AGENTS.md"
   - "PROGRESS.md"
   - ".clang-tidy"
-completed_at: ""
+completed_at: "2026-12-09T22:55:00-06:00"
 ---
 
 ## User Story
@@ -36,10 +36,13 @@ As a developer and autonomous worker agent, I want a working CMake + CTest + SDL
   * Lint / Static Analysis: `clang-tidy -p build src/game_core/*.cpp`
 
 ## Acceptance Criteria
-- [ ] `cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON` succeeds and resolves target `SDL3::SDL3`
-- [ ] `cmake --build build -j` succeeds with zero warnings or errors
-- [ ] `ctest --test-dir build --output-on-failure` executes and passes `bootstrap_state_files`
-- [ ] `PROGRESS.md` exists and `AGENTS.md` Section 2 contains concrete build, test, and lint commands
+- [x] `cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON` succeeds and resolves target `SDL3::SDL3`
+- [x] `cmake --build build -j` succeeds with zero warnings or errors
+- [x] `ctest --test-dir build --output-on-failure` executes and passes `bootstrap_state_files`
+- [x] `PROGRESS.md` exists and `AGENTS.md` Section 2 contains concrete build, test, and lint commands
 
 ## Execution Log
 <!-- Agents append timestamps, commits, and verification output below -->
+* **2026-12-09T22:55:00-06:00** (`antigravity` on `feat/task-001-bootstrap-cmake-and-tooling`):
+  * Implemented root `CMakeLists.txt` (`game_core_strict_options`, `SDL3::SDL3` via `find_package` + pinned `FetchContent` `release-3.4.22`, `fant_copy_runtime_dlls`, `bootstrap_state_files` CTest), created `PROGRESS.md`, and filled concrete commands into `AGENTS.md` Section 2.
+  * Verification passed (`exit 0`): `cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`, `cmake --build build -j` (built `libSDL3.a` cleanly, generated `build/compile_commands.json`), and `ctest --test-dir build --output-on-failure` (`1/1 Test #1: bootstrap_state_files ... Passed`).

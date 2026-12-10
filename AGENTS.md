@@ -15,12 +15,11 @@ This file governs all AI coding agents (Antigravity, Claude Code, and local sub-
 
 ## 2. Build, Lint, and Test Commands
 
-Replace these placeholders with your exact project commands before running the worker loop:
-
-* **Build:** `<e.g., cmake --build build -j || cargo build || npm run build>`
-* **Unit Test (Single):** `<e.g., ctest --test-dir build -R <test_name> --output-on-failure>`
-* **Full Test Suite:** `<e.g., ctest --test-dir build --output-on-failure || pytest>`
-* **Lint / Format:** `<e.g., clang-format --dry-run --Werror src/* || ruff check .>`
+* **Configure:** `cmake -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
+* **Build:** `cmake --build build -j`
+* **Unit Test (Single):** `ctest --test-dir build -R <test_name> --output-on-failure`
+* **Full Test Suite:** `ctest --test-dir build --output-on-failure`
+* **Lint / Static Analysis:** `clang-tidy -p build src/game_core/*.cpp`
 
 ---
 
