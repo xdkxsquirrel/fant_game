@@ -1,21 +1,67 @@
-add_library(game_core STATIC
-    src/game_core/simulation.cpp
-)
+cmake_minimum_required(VERSION 3.24)
+project(fant_game VERSION 0.1.0 LANGUAGES CXX)
 
-target_include_directories(game_core PUBLIC src/game_core)
-target_compile_features(game_core PUBLIC cxx_std_17)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Enforce deterministic, MISRA-style constraints on game_core only
-target_compile_options(game_core PRIVATE
+include(CTest)
+
+# Enforce deterministic, MISRA-style C++17 constraints on game_core only
+add_library(game_core_strict_options INTERFACE)
+target_compile_features(game_core_strict_options INTERFACE cxx_std_17)
+target_compile_options(game_core_strict_options INTERFACE
     -fno-exceptions
     -fno-rtti
-    -Wall -Wextra -Wpedantic -Werror
-    -Wconversion -Wsign-conversion -Wdouble-promotion
-    -Wshadow -Wold-style-cast -Wnull-dereference
-    -Wformat=2 -Wundef -Wswitch-enum
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+    -Wconversion
+    -Wsign-conversion
+    -Wdouble-promotion
+    -Wshadow
+    -Wold-style-cast
+    -Wnull-dereference
+    -Wformat=2
+    -Wundef
+    -Wswitch-enum
 )
 
-# SDL3 lives strictly in the platform executable
-find_package(SDL3 REQUIRED)
-add_executable(game_client src/platform_sdl3/main.cpp)
-target_link_libraries(game_client PRIVATE game_core SDL3::SDL3)
+# Resolve SDL3 from system install first; fall back to pinned FetchContent release
+find_package(SDL3 CONFIG QUIET)
+if(NOT SDL3_FOUND)
+    include(FetchContent)
+    set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        SDL3
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG release-3.4.22
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(SDL3)
+endif()
+
+if(NOT TARGET SDL3::SDL3)
+    message(FATAL_ERROR "SDL3::SDL3 target was not resolved.")
+endif()
+
+function(fant_copy_runtime_dlls target_name)
+    if(WIN32)
+        add_custom_command(TARGET ${target_name} POST_BUILD
+            COMMAND "$<IF:$<BOOL:$<TARGET_RUNTIME_DLLS:${target_name}>>,${CMAKE_COMMAND};-E;copy_if_different;$<TARGET_RUNTIME_DLLS:${target_name}>;$<TARGET_FILE_DIR:${target_name}>,${CMAKE_COMMAND};-E;true>"
+            COMMAND_EXPAND_LISTS
+        )
+    endif()
+endfunction()
+
+# Targets for game_core, platform_sdl3, game_client, and tests are registered incrementally.
+
+if(BUILD_TESTING)
+    add_test(
+        NAME bootstrap_state_files
+        COMMAND ${CMAKE_COMMAND} -E cat ${CMAKE_SOURCE_DIR}/PROGRESS.md
+    )
+endif()
