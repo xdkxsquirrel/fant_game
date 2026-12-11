@@ -81,3 +81,14 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::PlayerState`, `game_core::WorldState`
   * `game_core::init_world(WorldState&, float, float) noexcept`
   * `game_core::tick(WorldState&, const InputFrame&, RenderCommandBuffer&) noexcept`
+
+### Issue #6 — Implement RAII SDL3 window and renderer context
+* **Date:** 2026-12-10
+* **Changes:**
+  * Added `src/platform_sdl3/sdl_context.hpp` and `src/platform_sdl3/sdl_context.cpp` in `namespace platform_sdl3` providing `WindowConfig` and move-only RAII `SdlContext` (`create`, `window`, `renderer`, `is_valid`, reverse-order destructor tearing down renderer -> window -> `SDL_Quit`, and best-effort VSync via `SDL_SetRenderVSync`).
+  * Registered `platform_sdl3` static library (`PUBLIC src/platform_sdl3`, `PUBLIC SDL3::SDL3`, C++17, `-Wall -Wextra -Wpedantic -Werror`) and `test_sdl_context` headless CTest target (`ENVIRONMENT "SDL_VIDEODRIVER=dummy"`, `fant_copy_runtime_dlls`) in `CMakeLists.txt`.
+  * Added `tests/test_sdl_context.cpp` verifying move-only traits, invalid config rejection, headless creation/teardown under `SDL_VIDEODRIVER=dummy`, and move construction/assignment without double-free.
+* **Public Interfaces / CMake Targets Available:**
+  * `platform_sdl3` (`STATIC` library target)
+  * `platform_sdl3::WindowConfig`
+  * `platform_sdl3::SdlContext` (`create`, `window`, `renderer`, `is_valid`)
