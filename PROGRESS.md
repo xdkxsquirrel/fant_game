@@ -113,3 +113,12 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `platform_sdl3::apply_sdl_event(const SDL_Event&, game_core::InputFrame&) noexcept`
   * `platform_sdl3::apply_keyboard_state(const bool*, int, game_core::InputFrame&) noexcept`
   * `platform_sdl3::poll_input_frame(std::uint64_t, float) noexcept`
+
+### Issue #9 — Implement SDL3 `RenderCommandBuffer` renderer
+* **Date:** 2026-12-11
+* **Changes:**
+  * Added `src/platform_sdl3/renderer.hpp` and `src/platform_sdl3/renderer.cpp` in `namespace platform_sdl3` providing stateless `render_commands(SDL_Renderer*, const game_core::RenderCommandBuffer&) noexcept`, dispatching exhaustively over `game_core::RenderCommandType` (`Clear`, `FillRect`, `OutlineRect`) using SDL3 floating-point rect APIs, checking all SDL3 `bool` returns with `SDL_GetError()` logging, and calling `SDL_RenderPresent`.
+  * Added `src/platform_sdl3/renderer.cpp` to `platform_sdl3` and registered headless `test_sdl_renderer` (`tests/test_sdl_renderer.cpp`, `fant_copy_runtime_dlls`, `ENVIRONMENT "SDL_VIDEODRIVER=dummy"`) in `CMakeLists.txt`.
+  * Added unit tests verifying `nullptr` renderer rejection (empty and populated buffers), empty buffer presentation, and full `Clear`/`OutlineRect`/`FillRect` batch rendering across consecutive frames under `SdlContext`.
+* **Public Interfaces / CMake Targets Available:**
+  * `platform_sdl3::render_commands(SDL_Renderer*, const game_core::RenderCommandBuffer&) noexcept`
