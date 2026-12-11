@@ -92,3 +92,13 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `platform_sdl3` (`STATIC` library target)
   * `platform_sdl3::WindowConfig`
   * `platform_sdl3::SdlContext` (`create`, `window`, `renderer`, `is_valid`)
+
+### Issue #7 — Implement fixed-timestep `FrameClock` accumulator in `platform_sdl3`
+* **Date:** 2026-12-10
+* **Changes:**
+  * Added `src/platform_sdl3/frame_clock.hpp` and `src/platform_sdl3/frame_clock.cpp` in `namespace platform_sdl3` implementing `kDefaultStepNs` (`16666667ULL`), `kMaxFrameDeltaNs` (`250000000ULL`), `kMaxStepsPerFrame` (`5U`), and `FrameClock` (`reset`, `advance` with backward-timestamp safety, delta clamping, per-frame step cap, and residual backlog cap, `accumulator_ns`, `fixed_dt_seconds`, and `now_ns` wrapping `SDL_GetTicksNS()`).
+  * Added `src/platform_sdl3/frame_clock.cpp` to `platform_sdl3` and registered `test_frame_clock` (`tests/test_frame_clock.cpp`, with `fant_copy_runtime_dlls`) in `CMakeLists.txt`.
+  * Added unit tests verifying sub-step accumulation, two-half-step completion, `2.5 * kDefaultStepNs` multi-step remainder retention, 5-second hitch clamping + repeated-hitch backlog cap, non-monotonic underflow protection, constructor parameter clamping, `fixed_dt_seconds()` alignment with `game_core::kFixedTimestepSeconds`, and `SDL_GetTicksNS()` monotonicity.
+* **Public Interfaces / CMake Targets Available:**
+  * `platform_sdl3::kDefaultStepNs`, `kMaxFrameDeltaNs`, `kMaxStepsPerFrame`
+  * `platform_sdl3::FrameClock` (`reset`, `advance`, `accumulator_ns`, `fixed_dt_seconds`, `now_ns`)

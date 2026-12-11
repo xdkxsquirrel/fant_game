@@ -68,6 +68,7 @@ target_link_libraries(game_core PRIVATE game_core_strict_options)
 
 add_library(platform_sdl3 STATIC
     src/platform_sdl3/sdl_context.cpp
+    src/platform_sdl3/frame_clock.cpp
 )
 target_include_directories(platform_sdl3 PUBLIC src/platform_sdl3)
 target_compile_features(platform_sdl3 PUBLIC cxx_std_17)
@@ -102,4 +103,10 @@ if(BUILD_TESTING)
     fant_copy_runtime_dlls(test_sdl_context)
     add_test(NAME test_sdl_context COMMAND test_sdl_context)
     set_tests_properties(test_sdl_context PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
+    add_executable(test_frame_clock tests/test_frame_clock.cpp)
+    target_compile_options(test_frame_clock PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_link_libraries(test_frame_clock PRIVATE platform_sdl3 game_core)
+    fant_copy_runtime_dlls(test_frame_clock)
+    add_test(NAME test_frame_clock COMMAND test_frame_clock)
 endif()
