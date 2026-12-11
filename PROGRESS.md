@@ -58,3 +58,15 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::InputFrame`
   * `game_core::validate_input_frame(const InputFrame&) noexcept`
   * `game_core::compute_move_direction(const InputFrame&) noexcept`
+
+### Issue #4 — Implement fixed-capacity `RenderCommandBuffer` in `game_core`
+* **Date:** 2026-12-10
+* **Changes:**
+  * Added `src/game_core/render_command.hpp` and `src/game_core/render_command.cpp` in `namespace game_core` with `RenderCommandType`, flat trivially copyable `RenderCommand`, factory helpers (`make_clear_command`, `make_fill_rect_command`, `make_outline_rect_command`), and fixed-capacity `RenderCommandBuffer` (`std::array<RenderCommand, 256U>`, zero heap allocation, bounds-checked `push`/`get` compatible with `-fno-exceptions` and `clang-tidy`).
+  * Added `src/game_core/render_command.cpp` to `game_core` and registered `test_render_command_buffer` (`tests/test_render_command_buffer.cpp`) in `CMakeLists.txt`.
+  * Added compile-time trivial-copyability/capacity checks and unit tests covering empty state, `Clear`/`OutlineRect`/`FillRect` insertion order and payload preservation, full capacity + `BufferFull` overflow without corruption, and `clear()`/refill behavior.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::RenderCommandType` (`Clear`, `FillRect`, `OutlineRect`)
+  * `game_core::RenderCommand`
+  * `game_core::make_clear_command`, `make_fill_rect_command`, `make_outline_rect_command`
+  * `game_core::RenderCommandBuffer` (`kCapacity = 256U`, `clear`, `push`, `size`, `capacity`, `get`)
