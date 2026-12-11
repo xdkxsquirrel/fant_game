@@ -46,3 +46,15 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::Vec2f`, `game_core::RectF`, `game_core::ColorRgba`, `game_core::kFixedTimestepSeconds`
   * `game_core::clamp_float(float, float, float) noexcept`
   * `game_core::normalize_vec2(const Vec2f&) noexcept`
+
+### Issue #3 — Define fixed-size `InputFrame` contract and movement axis helpers
+* **Date:** 2026-12-10
+* **Changes:**
+  * Added `src/game_core/input_frame.hpp` and `src/game_core/input_frame.cpp` in `namespace game_core` with fixed-size, trivially copyable `InputFrame`, `kMaxDeltaSeconds` (`0.25F`), `validate_input_frame`, and `compute_move_direction` (screen-space Y-down axes, clean cancellation of opposing keys, unit-length diagonal normalization).
+  * Added `src/game_core/input_frame.cpp` to `game_core` and registered `test_input_frame` (`tests/test_input_frame.cpp`) in `CMakeLists.txt`.
+  * Added compile-time trivial-copyability checks and unit tests covering default state, `dt_seconds` validation boundaries/non-finite inputs, cardinal axes, opposing-key cancellation, and diagonal normalization.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kMaxDeltaSeconds` (`0.25F`)
+  * `game_core::InputFrame`
+  * `game_core::validate_input_frame(const InputFrame&) noexcept`
+  * `game_core::compute_move_direction(const InputFrame&) noexcept`

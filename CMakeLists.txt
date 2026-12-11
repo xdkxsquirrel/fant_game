@@ -59,6 +59,7 @@ endfunction()
 
 add_library(game_core STATIC
     src/game_core/types.cpp
+    src/game_core/input_frame.cpp
 )
 target_include_directories(game_core PUBLIC src/game_core)
 target_link_libraries(game_core PRIVATE game_core_strict_options)
@@ -72,4 +73,8 @@ if(BUILD_TESTING)
     add_executable(test_core_types tests/test_core_types.cpp)
     target_link_libraries(test_core_types PRIVATE game_core game_core_strict_options)
     add_test(NAME test_core_types COMMAND test_core_types)
+
+    add_executable(test_input_frame tests/test_input_frame.cpp)
+    target_link_libraries(test_input_frame PRIVATE game_core game_core_strict_options)
+    add_test(NAME test_input_frame COMMAND test_input_frame)
 endif()
