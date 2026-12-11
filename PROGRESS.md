@@ -70,3 +70,14 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::RenderCommand`
   * `game_core::make_clear_command`, `make_fill_rect_command`, `make_outline_rect_command`
   * `game_core::RenderCommandBuffer` (`kCapacity = 256U`, `clear`, `push`, `size`, `capacity`, `get`)
+
+### Issue #5 — Implement deterministic `game_core` simulation state and tick loop
+* **Date:** 2026-12-10
+* **Changes:**
+  * Added `src/game_core/simulation.hpp` and `src/game_core/simulation.cpp` in `namespace game_core` implementing `PlayerState`, `WorldState`, `init_world`, and `tick` (input validation, normalized unit-speed movement integration, arena boundary clamping, action-color state, deterministic tick counting, and ordered emission of `Clear`, `OutlineRect`, and `FillRect` commands into `RenderCommandBuffer`).
+  * Added `src/game_core/simulation.cpp` to `game_core` and registered `test_simulation` (`tests/test_simulation.cpp`) in `CMakeLists.txt`.
+  * Added unit tests verifying uninitialized `tick()` rejection, invalid `init_world()` dimension guards, cardinal and unit-speed diagonal movement, four-way arena boundary clamping, 3-command render emission + action color toggling, and bit-identical deterministic replay.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::PlayerState`, `game_core::WorldState`
+  * `game_core::init_world(WorldState&, float, float) noexcept`
+  * `game_core::tick(WorldState&, const InputFrame&, RenderCommandBuffer&) noexcept`
