@@ -33,3 +33,16 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core_strict_options` (`INTERFACE`)
   * `SDL3::SDL3`
   * `fant_copy_runtime_dlls(target_name)` function
+
+### Issue #2 — Create MISRA C++17 `game_core` value types and math helpers
+* **Date:** 2026-12-10
+* **Changes:**
+  * Added `src/game_core/types.hpp` and `src/game_core/types.cpp` in `namespace game_core` with strict MISRA C++17 compliance (zero SDL3/OS headers, no dynamic allocation, no exceptions, no RTTI, zero double promotion).
+  * Registered `game_core` static library target in `CMakeLists.txt` (`PRIVATE game_core_strict_options`, `PUBLIC src/game_core`).
+  * Added `tests/test_core_types.cpp` and registered `test_core_types` CTest target verifying default initialization, `clamp_float` (normal and inverted bounds), and `normalize_vec2` (zero, below-epsilon, NaN/Inf/overflow, cardinal, and diagonal vectors).
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core` (`STATIC` library target)
+  * `game_core::ErrorCode` (`Ok`, `InvalidArgument`, `BufferFull`)
+  * `game_core::Vec2f`, `game_core::RectF`, `game_core::ColorRgba`, `game_core::kFixedTimestepSeconds`
+  * `game_core::clamp_float(float, float, float) noexcept`
+  * `game_core::normalize_vec2(const Vec2f&) noexcept`

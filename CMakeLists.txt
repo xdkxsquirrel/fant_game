@@ -57,11 +57,19 @@ function(fant_copy_runtime_dlls target_name)
     endif()
 endfunction()
 
-# Targets for game_core, platform_sdl3, game_client, and tests are registered incrementally.
+add_library(game_core STATIC
+    src/game_core/types.cpp
+)
+target_include_directories(game_core PUBLIC src/game_core)
+target_link_libraries(game_core PRIVATE game_core_strict_options)
 
 if(BUILD_TESTING)
     add_test(
         NAME bootstrap_state_files
         COMMAND ${CMAKE_COMMAND} -E cat ${CMAKE_SOURCE_DIR}/PROGRESS.md
     )
+
+    add_executable(test_core_types tests/test_core_types.cpp)
+    target_link_libraries(test_core_types PRIVATE game_core game_core_strict_options)
+    add_test(NAME test_core_types COMMAND test_core_types)
 endif()
