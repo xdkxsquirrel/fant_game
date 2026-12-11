@@ -69,11 +69,12 @@ target_link_libraries(game_core PRIVATE game_core_strict_options)
 add_library(platform_sdl3 STATIC
     src/platform_sdl3/sdl_context.cpp
     src/platform_sdl3/frame_clock.cpp
+    src/platform_sdl3/input_mapper.cpp
 )
 target_include_directories(platform_sdl3 PUBLIC src/platform_sdl3)
 target_compile_features(platform_sdl3 PUBLIC cxx_std_17)
 target_compile_options(platform_sdl3 PRIVATE -Wall -Wextra -Wpedantic -Werror)
-target_link_libraries(platform_sdl3 PUBLIC SDL3::SDL3)
+target_link_libraries(platform_sdl3 PUBLIC game_core SDL3::SDL3)
 
 if(BUILD_TESTING)
     add_test(
@@ -109,4 +110,11 @@ if(BUILD_TESTING)
     target_link_libraries(test_frame_clock PRIVATE platform_sdl3 game_core)
     fant_copy_runtime_dlls(test_frame_clock)
     add_test(NAME test_frame_clock COMMAND test_frame_clock)
+
+    add_executable(test_input_mapper tests/test_input_mapper.cpp)
+    target_compile_options(test_input_mapper PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_link_libraries(test_input_mapper PRIVATE platform_sdl3)
+    fant_copy_runtime_dlls(test_input_mapper)
+    add_test(NAME test_input_mapper COMMAND test_input_mapper)
+    set_tests_properties(test_input_mapper PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 endif()

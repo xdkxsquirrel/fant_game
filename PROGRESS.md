@@ -102,3 +102,14 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
 * **Public Interfaces / CMake Targets Available:**
   * `platform_sdl3::kDefaultStepNs`, `kMaxFrameDeltaNs`, `kMaxStepsPerFrame`
   * `platform_sdl3::FrameClock` (`reset`, `advance`, `accumulator_ns`, `fixed_dt_seconds`, `now_ns`)
+
+### Issue #8 — Implement SDL3 event polling and keyboard-to-`InputFrame` mapper
+* **Date:** 2026-12-10
+* **Changes:**
+  * Added `src/platform_sdl3/input_mapper.hpp` and `src/platform_sdl3/input_mapper.cpp` in `namespace platform_sdl3` translating `SDL_EVENT_QUIT`, Escape `SDL_EVENT_KEY_DOWN`, and `const bool* SDL_GetKeyboardState` (WASD, arrow keys, Space with null/bounds guards) into `game_core::InputFrame`.
+  * Linked `platform_sdl3` to `PUBLIC game_core`, added `src/platform_sdl3/input_mapper.cpp`, and registered headless `test_input_mapper` (`tests/test_input_mapper.cpp`, `fant_copy_runtime_dlls`, `ENVIRONMENT "SDL_VIDEODRIVER=dummy"`) in `CMakeLists.txt`.
+  * Added unit tests covering quit/Escape event translation, synthetic WASD/arrows/Space mapping, null/zero/negative/short keyboard-table bounds guards, and live `SDL_PushEvent(SDL_EVENT_QUIT)` polling under `SdlContext`.
+* **Public Interfaces / CMake Targets Available:**
+  * `platform_sdl3::apply_sdl_event(const SDL_Event&, game_core::InputFrame&) noexcept`
+  * `platform_sdl3::apply_keyboard_state(const bool*, int, game_core::InputFrame&) noexcept`
+  * `platform_sdl3::poll_input_frame(std::uint64_t, float) noexcept`
