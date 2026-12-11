@@ -70,6 +70,7 @@ add_library(platform_sdl3 STATIC
     src/platform_sdl3/sdl_context.cpp
     src/platform_sdl3/frame_clock.cpp
     src/platform_sdl3/input_mapper.cpp
+    src/platform_sdl3/renderer.cpp
 )
 target_include_directories(platform_sdl3 PUBLIC src/platform_sdl3)
 target_compile_features(platform_sdl3 PUBLIC cxx_std_17)
@@ -117,4 +118,11 @@ if(BUILD_TESTING)
     fant_copy_runtime_dlls(test_input_mapper)
     add_test(NAME test_input_mapper COMMAND test_input_mapper)
     set_tests_properties(test_input_mapper PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
+    add_executable(test_sdl_renderer tests/test_sdl_renderer.cpp)
+    target_compile_options(test_sdl_renderer PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_link_libraries(test_sdl_renderer PRIVATE platform_sdl3)
+    fant_copy_runtime_dlls(test_sdl_renderer)
+    add_test(NAME test_sdl_renderer COMMAND test_sdl_renderer)
+    set_tests_properties(test_sdl_renderer PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 endif()
