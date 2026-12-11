@@ -122,3 +122,13 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * Added unit tests verifying `nullptr` renderer rejection (empty and populated buffers), empty buffer presentation, and full `Clear`/`OutlineRect`/`FillRect` batch rendering across consecutive frames under `SdlContext`.
 * **Public Interfaces / CMake Targets Available:**
   * `platform_sdl3::render_commands(SDL_Renderer*, const game_core::RenderCommandBuffer&) noexcept`
+
+### Issue #10 — Wire `game_client` executable main loop and headless end-to-end verification
+* **Date:** 2026-12-11
+* **Changes:**
+  * Added `src/platform_sdl3/main.cpp` wiring `SdlContext`, `game_core::WorldState` + `init_world`, caller-owned `RenderCommandBuffer`, `FrameClock`, `poll_input_frame`, fixed-timestep `game_core::tick` loop (with an initial pre-loop tick so frame 1 is populated), `render_commands`, idle `SDL_Delay(1)` throttling, and validated optional `--max-frames <N>` CLI parsing (exit code `2` on malformed args, `1` on runtime failure, `0` on clean exit).
+  * Added cross-platform `tests/check_boundary_isolation.cmake` (`cmake -P`) verifying zero SDL `#include` directives and zero `std::vector`, `std::string`, or `std::map` usages across `src/game_core/*.{hpp,cpp}`.
+  * Registered `game_client` executable (`PRIVATE game_core platform_sdl3 SDL3::SDL3`, `-Wall -Wextra -Wpedantic -Werror`, `fant_copy_runtime_dlls`) plus CTest targets `game_client_headless_smoke` (`--max-frames 5` under `SDL_VIDEODRIVER=dummy`), `game_client_invalid_args` (`WILL_FAIL TRUE`), and `game_core_boundary_isolation` in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_client` executable (`--max-frames <positive-integer>`)
+  * `tests/check_boundary_isolation.cmake` (`game_core_boundary_isolation` CTest check)

@@ -77,6 +77,13 @@ target_compile_features(platform_sdl3 PUBLIC cxx_std_17)
 target_compile_options(platform_sdl3 PRIVATE -Wall -Wextra -Wpedantic -Werror)
 target_link_libraries(platform_sdl3 PUBLIC game_core SDL3::SDL3)
 
+add_executable(game_client
+    src/platform_sdl3/main.cpp
+)
+target_compile_options(game_client PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(game_client PRIVATE game_core platform_sdl3 SDL3::SDL3)
+fant_copy_runtime_dlls(game_client)
+
 if(BUILD_TESTING)
     add_test(
         NAME bootstrap_state_files
@@ -125,4 +132,21 @@ if(BUILD_TESTING)
     fant_copy_runtime_dlls(test_sdl_renderer)
     add_test(NAME test_sdl_renderer COMMAND test_sdl_renderer)
     set_tests_properties(test_sdl_renderer PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
+    add_test(
+        NAME game_client_headless_smoke
+        COMMAND $<TARGET_FILE:game_client> --max-frames 5
+    )
+    set_tests_properties(game_client_headless_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
+    add_test(
+        NAME game_client_invalid_args
+        COMMAND $<TARGET_FILE:game_client> --max-frames invalid
+    )
+    set_tests_properties(game_client_invalid_args PROPERTIES WILL_FAIL TRUE)
+
+    add_test(
+        NAME game_core_boundary_isolation
+        COMMAND ${CMAKE_COMMAND} -DPROJECT_ROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/tests/check_boundary_isolation.cmake
+    )
 endif()
