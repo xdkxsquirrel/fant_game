@@ -66,6 +66,14 @@ add_library(game_core STATIC
 target_include_directories(game_core PUBLIC src/game_core)
 target_link_libraries(game_core PRIVATE game_core_strict_options)
 
+add_library(platform_sdl3 STATIC
+    src/platform_sdl3/sdl_context.cpp
+)
+target_include_directories(platform_sdl3 PUBLIC src/platform_sdl3)
+target_compile_features(platform_sdl3 PUBLIC cxx_std_17)
+target_compile_options(platform_sdl3 PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(platform_sdl3 PUBLIC SDL3::SDL3)
+
 if(BUILD_TESTING)
     add_test(
         NAME bootstrap_state_files
@@ -87,4 +95,11 @@ if(BUILD_TESTING)
     add_executable(test_simulation tests/test_simulation.cpp)
     target_link_libraries(test_simulation PRIVATE game_core game_core_strict_options)
     add_test(NAME test_simulation COMMAND test_simulation)
+
+    add_executable(test_sdl_context tests/test_sdl_context.cpp)
+    target_compile_options(test_sdl_context PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_link_libraries(test_sdl_context PRIVATE platform_sdl3)
+    fant_copy_runtime_dlls(test_sdl_context)
+    add_test(NAME test_sdl_context COMMAND test_sdl_context)
+    set_tests_properties(test_sdl_context PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 endif()
