@@ -27,7 +27,7 @@ namespace {
 }
 
 /**
- * @brief Applies an SDL3 mouse motion event to InputFrame look deltas when LMB or RMB is held.
+ * @brief Applies an SDL3 mouse motion event to InputFrame look deltas when orbit or crosshair mode is active.
  *
  * @param motion SDL3 mouse motion payload containing relative deltas and button mask.
  * @param frame Target InputFrame updated in place.
@@ -35,10 +35,11 @@ namespace {
 void apply_mouse_motion_event(
     const SDL_MouseMotionEvent& motion,
     game_core::InputFrame& frame) noexcept {
-    // Only accumulate orbit look deltas while dragging LMB or RMB (free cursor otherwise).
+    // Accumulate look deltas while dragging LMB/RMB or while crosshair mouse-look mode is toggled on.
     const SDL_MouseButtonFlags orbit_mask{SDL_BUTTON_LMASK | SDL_BUTTON_RMASK};
     const bool orbit_dragging{
-        frame.mouse_left_held || frame.mouse_right_held || ((motion.state & orbit_mask) != 0U)};
+        frame.mouse_left_held || frame.mouse_right_held || frame.crosshair_cam_active ||
+        ((motion.state & orbit_mask) != 0U)};
     if (!orbit_dragging) {
         return;
     }
@@ -178,6 +179,16 @@ void apply_keyboard_state(
     // Map either Left or Right Shift to sprint_held.
     frame.sprint_held = is_scancode_pressed(key_state, num_keys, SDL_SCANCODE_LSHIFT) ||
                         is_scancode_pressed(key_state, num_keys, SDL_SCANCODE_RSHIFT);
+
+    // Map top-row number keys 1-4 to the four starter skill-shot hotbar slots (indices 0..3).
+    constexpr std::array<SDL_Scancode, game_core::kSkillSlotCount> kSkillScancodes{{
+        SDL_SCANCODE_1,
+        SDL_SCANCODE_2,
+        SDL_SCANCODE_3,
+        SDL_SCANCODE_4}};
+    for (std::size_t slot{0U}; slot < game_core::kSkillSlotCount; ++slot) {
+        frame.skill_held[slot] = is_scancode_pressed(key_state, num_keys, kSkillScancodes[slot]);
+    }
 }
 
 /**
@@ -193,11 +204,36 @@ void update_jump_pressed_edge(InputPollState& state, game_core::InputFrame& fram
 }
 
 /**
+ * @brief Computes rising edges for skill keys 1-4 and toggles crosshair camera mode on Tab press.
+ *
+ * @param state Persistent cross-frame input state storing previous skill/toggle flags and mode.
+ * @param toggle_key_held Live held state of the crosshair camera toggle key (Tab).
+ * @param frame Target InputFrame whose skill_pressed and crosshair_cam_active fields are updated.
+ */
+void update_skill_and_camera_edges(
+    InputPollState& state,
+    const bool toggle_key_held,
+    game_core::InputFrame& frame) noexcept {
+    // Fire each skill slot's rising edge strictly on false -> true key transitions.
+    for (std::size_t slot{0U}; slot < game_core::kSkillSlotCount; ++slot) {
+        frame.skill_pressed[slot] = frame.skill_held[slot] && (!state.prev_skill_held[slot]);
+        state.prev_skill_held[slot] = frame.skill_held[slot];
+    }
+
+    // Toggle crosshair mouse-look mode strictly on Tab rising edge so holding Tab never oscillates.
+    if (toggle_key_held && (!state.prev_crosshair_toggle_held)) {
+        state.crosshair_cam_active = !state.crosshair_cam_active;
+    }
+    state.prev_crosshair_toggle_held = toggle_key_held;
+    frame.crosshair_cam_active = state.crosshair_cam_active;
+}
+
+/**
  * @brief Drains SDL3 events, samples mouse/keyboard state, manages relative mouse orbit capture,
  *        and builds a validated 3D Hybrid MMO InputFrame.
  *
- * @param window Optional SDL_Window used to toggle relative mouse mode during LMB/RMB drags.
- * @param state Caller-owned cross-frame state tracking jump edges, mouse grab, and viewport size.
+ * @param window Optional SDL_Window used to toggle relative mouse mode during orbit/crosshair look.
+ * @param state Caller-owned cross-frame state tracking jump/skill edges, crosshair mode, and viewport.
  * @param tick_index Monotonic simulation tick index stamped onto the returned InputFrame.
  * @param dt_seconds Fixed simulation timestep in seconds stamped onto the returned InputFrame.
  * @return Populated game_core::InputFrame ready for simulation.
@@ -207,10 +243,11 @@ game_core::InputFrame poll_input_frame(
     InputPollState& state,
     const std::uint64_t tick_index,
     const float dt_seconds) noexcept {
-    // Seed frame metadata and last known viewport dimensions from persistent poll state.
+    // Seed frame metadata, active crosshair mode, and last known viewport bounds from poll state.
     game_core::InputFrame frame{};
     frame.tick_index = tick_index;
     frame.dt_seconds = dt_seconds;
+    frame.crosshair_cam_active = state.crosshair_cam_active;
     frame.viewport_width =
         (state.viewport_width > 0U) ? state.viewport_width : game_core::kDefaultViewportWidth;
     frame.viewport_height =
@@ -234,14 +271,18 @@ game_core::InputFrame poll_input_frame(
         state.viewport_height = frame.viewport_height;
     }
 
-    // Sample live keyboard snapshot and derive rising-edge jump state.
+    // Sample live keyboard snapshot and derive rising-edge jump, skill, and Tab crosshair toggle state.
     int num_keys{0};
     const bool* const keys{SDL_GetKeyboardState(&num_keys)};
     apply_keyboard_state(keys, num_keys, frame);
     update_jump_pressed_edge(state, frame);
+    const bool tab_held{
+        (keys != nullptr) && (num_keys > 0) && is_scancode_pressed(keys, num_keys, SDL_SCANCODE_TAB)};
+    update_skill_and_camera_edges(state, tab_held, frame);
 
-    // Best-effort toggle of relative mouse capture while dragging LMB or RMB on a real window.
-    const bool wants_orbit_capture{frame.mouse_left_held || frame.mouse_right_held};
+    // Best-effort toggle of relative mouse capture during LMB/RMB drags or crosshair mouse-look mode.
+    const bool wants_orbit_capture{
+        frame.mouse_left_held || frame.mouse_right_held || frame.crosshair_cam_active};
     if ((window != nullptr) && (wants_orbit_capture != state.relative_mouse_active)) {
         if (SDL_SetWindowRelativeMouseMode(window, wants_orbit_capture)) {
             state.relative_mouse_active = wants_orbit_capture;

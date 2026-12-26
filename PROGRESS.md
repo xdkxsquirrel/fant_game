@@ -275,3 +275,16 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
 * **Public Interfaces / CMake Targets Available:**
   * `game_client` 3D sandbox executable (`[--headless] [--max-frames <positive-integer>]`)
   * Milestone 2 (`epic:3d-movement-sandbox`) complete across `game_core` and `platform_sdl3`
+
+### Issue #45 — Extend `InputFrame`, `input_mapper`, and `orbit_camera_3d` for skill keys `1`–`4` and `Tab` crosshair toggle
+* **Date:** 2026-12-26
+* **Changes:**
+  * Extended `src/game_core/input_frame.hpp` with `game_core::kSkillSlotCount` (`4U`), `InputFrame::skill_held`, `InputFrame::skill_pressed`, and `InputFrame::crosshair_cam_active` while preserving trivial copyability and zero heap allocation.
+  * Updated `src/game_core/orbit_camera_3d.{hpp,cpp}` so mouse look deltas orbit yaw/pitch whenever LMB, RMB, or `crosshair_cam_active` is enabled.
+  * Extended `platform_sdl3::InputPollState` and `src/platform_sdl3/input_mapper.{hpp,cpp}` with `update_skill_and_camera_edges`, top-row number keys `1`–`4` mapping + rising edges, `Tab` rising-edge crosshair camera toggling, free mouse-look delta accumulation, and relative-mouse capture while `crosshair_cam_active` is true.
+  * Expanded `tests/test_input_frame.cpp`, `tests/test_input_mapper.cpp`, and `tests/test_orbit_camera_3d.cpp` covering skill slots `1`–`4`, `Tab` toggle stability, free mouse-look accumulation, bounds safety, and crosshair camera orbiting.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kSkillSlotCount` (`4U`)
+  * Extended `game_core::InputFrame` (`skill_held`, `skill_pressed`, `crosshair_cam_active`)
+  * Extended `platform_sdl3::InputPollState` (`prev_skill_held`, `prev_crosshair_toggle_held`, `crosshair_cam_active`)
+  * `platform_sdl3::update_skill_and_camera_edges(InputPollState&, bool, game_core::InputFrame&) noexcept`

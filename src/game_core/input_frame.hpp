@@ -3,6 +3,8 @@
 
 #include "types.hpp"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace game_core {
@@ -14,6 +16,9 @@ inline constexpr float kMaxDeltaSeconds{0.25F};
 // 1280 x 720 defines the default 16:9 HD viewport dimensions used to compute 3D camera aspect ratio.
 inline constexpr std::uint32_t kDefaultViewportWidth{1280U};
 inline constexpr std::uint32_t kDefaultViewportHeight{720U};
+
+// 4U maps the four starter skill-shot hotbar slots (keys 1-4: Slash, Thrust, Bolt, Dodge).
+inline constexpr std::size_t kSkillSlotCount{4U};
 
 /**
  * @brief Fixed-size, platform-agnostic snapshot of player input for a single simulation tick.
@@ -38,6 +43,9 @@ struct InputFrame {
     bool jump_held{false};                                ///< Jump key held state (Space).
     bool jump_pressed{false};                             ///< Jump rising edge on this tick.
     bool sprint_held{false};                              ///< Sprint key held state (Left/Right Shift).
+    std::array<bool, kSkillSlotCount> skill_held{};       ///< Held state for skill keys 1-4 (slots 0-3).
+    std::array<bool, kSkillSlotCount> skill_pressed{};    ///< Rising edge for skill keys 1-4 this tick.
+    bool crosshair_cam_active{false};                     ///< True when free mouse-look crosshair is on.
     std::uint32_t viewport_width{kDefaultViewportWidth};  ///< Drawable viewport width in px (> 0).
     std::uint32_t viewport_height{kDefaultViewportHeight}; ///< Drawable viewport height in px (> 0).
 };

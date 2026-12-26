@@ -192,6 +192,21 @@ constexpr int kTestWindowHeight{480};
              "Zero-dimension resize event leaves previous valid viewport intact") &&
          ok;
 
+    // Crosshair mouse-look mode must accumulate mouse motion even without LMB/RMB held.
+    game_core::InputFrame crosshair_frame{};
+    crosshair_frame.crosshair_cam_active = true;
+    SDL_Event crosshair_motion{};
+    crosshair_motion.type = SDL_EVENT_MOUSE_MOTION;
+    crosshair_motion.motion.state = 0U;
+    crosshair_motion.motion.xrel = -14.0F;
+    crosshair_motion.motion.yrel = 7.5F;
+    platform_sdl3::apply_sdl_event(crosshair_motion, crosshair_frame);
+    ok = check(
+             nearly_equal(crosshair_frame.look_delta_x, -14.0F, kTolerance) &&
+                 nearly_equal(crosshair_frame.look_delta_y, 7.5F, kTolerance),
+             "Crosshair mouse-look mode accumulates mouse motion without LMB/RMB held") &&
+         ok;
+
     return ok;
 }
 
@@ -263,6 +278,54 @@ constexpr int kTestWindowHeight{480};
              "jump_pressed re-triggers after Space release and re-press") &&
          ok;
 
+    // Verify top-row keys 1-4 map cleanly to skill_held[0..3] with rising-edge skill_pressed.
+    keys.fill(false);
+    keys[static_cast<std::size_t>(SDL_SCANCODE_1)] = true;
+    keys[static_cast<std::size_t>(SDL_SCANCODE_2)] = true;
+    keys[static_cast<std::size_t>(SDL_SCANCODE_3)] = true;
+    keys[static_cast<std::size_t>(SDL_SCANCODE_4)] = true;
+    game_core::InputFrame skill_frame_1{};
+    platform_sdl3::apply_keyboard_state(keys.data(), kKeyCount, skill_frame_1);
+    platform_sdl3::InputPollState skill_state{};
+    platform_sdl3::update_skill_and_camera_edges(skill_state, false, skill_frame_1);
+    ok = check(
+             skill_frame_1.skill_held[0U] && skill_frame_1.skill_held[1U] &&
+                 skill_frame_1.skill_held[2U] && skill_frame_1.skill_held[3U] &&
+                 skill_frame_1.skill_pressed[0U] && skill_frame_1.skill_pressed[1U] &&
+                 skill_frame_1.skill_pressed[2U] && skill_frame_1.skill_pressed[3U] &&
+                 (!skill_frame_1.crosshair_cam_active),
+             "Keys 1-4 map to skill_held[0..3] and fire rising-edge skill_pressed[0..3]") &&
+         ok;
+
+    // Holding keys 1-4 across a second frame keeps skill_held true and clears skill_pressed.
+    game_core::InputFrame skill_frame_2{};
+    platform_sdl3::apply_keyboard_state(keys.data(), kKeyCount, skill_frame_2);
+    platform_sdl3::update_skill_and_camera_edges(skill_state, true, skill_frame_2);
+    ok = check(
+             skill_frame_2.skill_held[0U] && skill_frame_2.skill_held[1U] &&
+                 (!skill_frame_2.skill_pressed[0U]) && (!skill_frame_2.skill_pressed[1U]) &&
+                 (!skill_frame_2.skill_pressed[2U]) && (!skill_frame_2.skill_pressed[3U]) &&
+                 skill_frame_2.crosshair_cam_active,
+             "Held keys 1-4 clear skill_pressed and Tab rising edge enables crosshair_cam_active") &&
+         ok;
+
+    // Holding Tab across another frame must NOT oscillate crosshair_cam_active; release + press toggles off.
+    game_core::InputFrame tab_hold_frame{};
+    platform_sdl3::update_skill_and_camera_edges(skill_state, true, tab_hold_frame);
+    ok = check(
+             tab_hold_frame.crosshair_cam_active,
+             "Holding Tab across consecutive frames does not oscillate crosshair_cam_active") &&
+         ok;
+
+    game_core::InputFrame tab_release_frame{};
+    platform_sdl3::update_skill_and_camera_edges(skill_state, false, tab_release_frame);
+    game_core::InputFrame tab_toggle_off_frame{};
+    platform_sdl3::update_skill_and_camera_edges(skill_state, true, tab_toggle_off_frame);
+    ok = check(
+             tab_release_frame.crosshair_cam_active && (!tab_toggle_off_frame.crosshair_cam_active),
+             "Releasing and re-pressing Tab toggles crosshair_cam_active back off") &&
+         ok;
+
     return ok;
 }
 
@@ -305,8 +368,10 @@ constexpr int kTestWindowHeight{480};
     ok = check(
              short_frame.move_left && short_frame.move_right && (!short_frame.move_up) &&
                  (!short_frame.move_down) && (!short_frame.action_primary) &&
-                 (!short_frame.jump_held) && (!short_frame.sprint_held),
-             "Short key table safely bounds-checks scancodes >= num_keys") &&
+                 (!short_frame.jump_held) && (!short_frame.sprint_held) &&
+                 (!short_frame.skill_held[0U]) && (!short_frame.skill_held[1U]) &&
+                 (!short_frame.skill_held[2U]) && (!short_frame.skill_held[3U]),
+             "Short key table safely bounds-checks scancodes >= num_keys including keys 1-4") &&
          ok;
 
     return ok;
@@ -420,15 +485,38 @@ struct DummySdlWindowGuard {
              "InputPollState persists viewport size while resetting per-frame deltas") &&
          ok;
 
+    // Verify active crosshair_cam_active in InputPollState captures free mouse motion without LMB/RMB.
+    poll_state.crosshair_cam_active = true;
+    SDL_Event crosshair_motion_ev{};
+    crosshair_motion_ev.type = SDL_EVENT_MOUSE_MOTION;
+    crosshair_motion_ev.motion.state = 0U;
+    crosshair_motion_ev.motion.xrel = 11.0F;
+    crosshair_motion_ev.motion.yrel = -5.5F;
+    ok = check(
+             SDL_PushEvent(&crosshair_motion_ev),
+             "SDL_PushEvent queues free mouse motion for crosshair mode test") &&
+         ok;
+    const game_core::InputFrame polled_crosshair{platform_sdl3::poll_input_frame(
+        guard.window,
+        poll_state,
+        kTestTickIndex + 2ULL,
+        game_core::kFixedTimestepSeconds)};
+    ok = check(
+             polled_crosshair.crosshair_cam_active &&
+                 nearly_equal(polled_crosshair.look_delta_x, 11.0F, kTolerance) &&
+                 nearly_equal(polled_crosshair.look_delta_y, -5.5F, kTolerance),
+             "Live poll_input_frame accumulates free mouse motion while crosshair_cam_active is true") &&
+         ok;
+
     // Verify backward-compatible 2-arg overload still detects pushed SDL_EVENT_QUIT cleanly.
     SDL_Event synthetic_quit{};
     synthetic_quit.type = SDL_EVENT_QUIT;
     ok = check(SDL_PushEvent(&synthetic_quit), "SDL_PushEvent queues synthetic SDL_EVENT_QUIT") &&
          ok;
     const game_core::InputFrame quit_polled{
-        platform_sdl3::poll_input_frame(kTestTickIndex + 2ULL, game_core::kFixedTimestepSeconds)};
+        platform_sdl3::poll_input_frame(kTestTickIndex + 3ULL, game_core::kFixedTimestepSeconds)};
     ok = check(
-             quit_polled.quit_requested && quit_polled.tick_index == (kTestTickIndex + 2ULL),
+             quit_polled.quit_requested && quit_polled.tick_index == (kTestTickIndex + 3ULL),
              "Backward-compatible 2-arg poll_input_frame observes pushed SDL_EVENT_QUIT") &&
          ok;
 
