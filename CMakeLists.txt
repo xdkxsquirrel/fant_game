@@ -71,11 +71,15 @@ add_library(platform_sdl3 STATIC
     src/platform_sdl3/frame_clock.cpp
     src/platform_sdl3/input_mapper.cpp
     src/platform_sdl3/renderer.cpp
+    src/platform_sdl3/shader_loader.cpp
 )
 target_include_directories(platform_sdl3 PUBLIC src/platform_sdl3)
 target_compile_features(platform_sdl3 PUBLIC cxx_std_17)
 target_compile_options(platform_sdl3 PRIVATE -Wall -Wextra -Wpedantic -Werror)
 target_link_libraries(platform_sdl3 PUBLIC game_core SDL3::SDL3)
+if(WIN32)
+    target_link_libraries(platform_sdl3 PRIVATE d3dcompiler_47)
+endif()
 
 add_executable(game_client
     src/platform_sdl3/main.cpp
@@ -132,6 +136,12 @@ if(BUILD_TESTING)
     fant_copy_runtime_dlls(test_sdl_renderer)
     add_test(NAME test_sdl_renderer COMMAND test_sdl_renderer)
     set_tests_properties(test_sdl_renderer PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+
+    add_executable(test_shader_loader tests/test_shader_loader.cpp)
+    target_compile_options(test_shader_loader PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_link_libraries(test_shader_loader PRIVATE platform_sdl3)
+    fant_copy_runtime_dlls(test_shader_loader)
+    add_test(NAME test_shader_loader COMMAND test_shader_loader)
 
     add_test(
         NAME game_client_headless_smoke
