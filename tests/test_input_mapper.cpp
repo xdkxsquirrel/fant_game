@@ -1,7 +1,5 @@
 #include "input_mapper.hpp"
 
-#include "sdl_context.hpp"
-
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -315,6 +313,44 @@ constexpr int kTestWindowHeight{480};
 }
 
 /**
+ * @brief Minimal RAII SDL3 dummy-window guard for headless event-queue unit tests.
+ */
+struct DummySdlWindowGuard {
+    SDL_Window* window{nullptr};   ///< Owned headless SDL3 window handle.
+    bool sdl_initialized{false};   ///< Tracks whether SDL_Quit() must run on exit.
+
+    /**
+     * @brief Tears down the dummy SDL3 window and video subsystem in reverse creation order.
+     */
+    ~DummySdlWindowGuard() noexcept {
+        // Destroy window before shutting down SDL3 video.
+        if (window != nullptr) {
+            SDL_DestroyWindow(window);
+            window = nullptr;
+        }
+        if (sdl_initialized) {
+            SDL_Quit();
+            sdl_initialized = false;
+        }
+    }
+
+    /**
+     * @brief Initializes SDL_INIT_VIDEO and creates a dummy window for event polling tests.
+     *
+     * @return true if SDL video and window creation both succeeded; false otherwise.
+     */
+    [[nodiscard]] bool init() noexcept {
+        // Start SDL video under SDL_VIDEODRIVER=dummy.
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            return false;
+        }
+        sdl_initialized = true;
+        window = SDL_CreateWindow("Input Mapper Headless Test", kTestWindowWidth, kTestWindowHeight, 0ULL);
+        return window != nullptr;
+    }
+};
+
+/**
  * @brief Verifies live 4-arg and backward-compatible 2-arg poll_input_frame under dummy video.
  *
  * @return true if live SDL3 event polling propagates quit, mouse drag, wheel, and resize state.
@@ -325,14 +361,9 @@ constexpr int kTestWindowHeight{480};
     // 42ULL is a distinct non-zero tick index confirming metadata passes through poll_input_frame.
     constexpr std::uint64_t kTestTickIndex{42ULL};
 
-    const platform_sdl3::WindowConfig config{
-        "Input Mapper Headless Test",
-        kTestWindowWidth,
-        kTestWindowHeight,
-        false};
-    const auto ctx{platform_sdl3::SdlContext::create(config)};
-    ok = check(ctx.has_value(), "SdlContext::create succeeds under SDL_VIDEODRIVER=dummy") && ok;
-    if (!ctx.has_value()) {
+    DummySdlWindowGuard guard{};
+    ok = check(guard.init(), "Dummy SDL3 window initializes under SDL_VIDEODRIVER=dummy") && ok;
+    if (guard.window == nullptr) {
         return false;
     }
 
@@ -361,7 +392,7 @@ constexpr int kTestWindowHeight{480};
          ok;
 
     const game_core::InputFrame polled_3d{platform_sdl3::poll_input_frame(
-        ctx->window(),
+        guard.window,
         poll_state,
         kTestTickIndex,
         game_core::kFixedTimestepSeconds)};
@@ -379,7 +410,7 @@ constexpr int kTestWindowHeight{480};
 
     // Verify next tick persists the resized viewport in InputPollState even with no new events.
     const game_core::InputFrame persisted_frame{platform_sdl3::poll_input_frame(
-        ctx->window(),
+        guard.window,
         poll_state,
         kTestTickIndex + 1ULL,
         game_core::kFixedTimestepSeconds)};
