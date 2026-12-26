@@ -66,6 +66,7 @@ add_library(game_core STATIC
     src/game_core/arena_physics_3d.cpp
     src/game_core/orbit_camera_3d.cpp
     src/game_core/simulation.cpp
+    src/game_core/simulation_3d.cpp
 )
 target_include_directories(game_core PUBLIC src/game_core)
 target_link_libraries(game_core PRIVATE game_core_strict_options)
@@ -129,6 +130,10 @@ if(BUILD_TESTING)
     add_executable(test_simulation tests/test_simulation.cpp)
     target_link_libraries(test_simulation PRIVATE game_core game_core_strict_options)
     add_test(NAME test_simulation COMMAND test_simulation)
+
+    add_executable(test_simulation_3d tests/test_simulation_3d.cpp)
+    target_link_libraries(test_simulation_3d PRIVATE game_core game_core_strict_options)
+    add_test(NAME test_simulation_3d COMMAND test_simulation_3d)
 
     add_executable(test_sdl_context tests/test_sdl_context.cpp)
     target_compile_options(test_sdl_context PRIVATE -Wall -Wextra -Wpedantic -Werror)

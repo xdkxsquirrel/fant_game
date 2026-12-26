@@ -217,3 +217,15 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::validate_camera_config(const CameraConfig&) noexcept`
   * `game_core::update_orbit_camera_3d(OrbitCameraState&, const InputFrame&, const Vec3f&, const ArenaGeometry3D&, const CameraConfig&, CameraState3D&) noexcept`
   * `test_orbit_camera_3d` CTest target
+
+
+### Issue #28 — Implement deterministic 3D `WorldState3D` simulation tick and scene emission
+* **Date:** 2026-12-25
+* **Changes:**
+  * Added `src/game_core/simulation_3d.hpp` and `src/game_core/simulation_3d.cpp` in `namespace game_core` implementing trivially copyable `WorldState3D`, `init_world_3d`, and `tick_3d` wiring `arena_physics_3d`, `orbit_camera_3d`, and `RenderScene3D` emission (floor `GroundGrid`, one `Box` per static obstacle, state-tinted `CharacterProxy` distinguishing grounded/sprinting/airborne states, 4 arena perimeter debug lines, and 1.5 m player forward-facing debug ray).
+  * Added `src/game_core/simulation_3d.cpp` to `game_core` and registered `test_simulation_3d` (`tests/test_simulation_3d.cpp`) in `CMakeLists.txt` covering uninitialized/invalid guards, LMB free-orbit vs. RMB steer-orbit, scene counts/tints, and bit-identical multi-tick deterministic replay.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::WorldState3D`
+  * `game_core::init_world_3d(WorldState3D&) noexcept`
+  * `game_core::tick_3d(WorldState3D&, const InputFrame&, RenderScene3D&) noexcept`
+  * `test_simulation_3d` CTest target
