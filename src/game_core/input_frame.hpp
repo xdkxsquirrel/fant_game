@@ -11,29 +11,43 @@ namespace game_core {
 // and prevents excessive single-tick displacement or tunneling after a frame hitch.
 inline constexpr float kMaxDeltaSeconds{0.25F};
 
+// 1280 x 720 defines the default 16:9 HD viewport dimensions used to compute 3D camera aspect ratio.
+inline constexpr std::uint32_t kDefaultViewportWidth{1280U};
+inline constexpr std::uint32_t kDefaultViewportHeight{720U};
+
 /**
  * @brief Fixed-size, platform-agnostic snapshot of player input for a single simulation tick.
  *
- * Keeps SDL3 scancodes, events, and OS types out of src/game_core/. Every field is
- * explicitly initialized so default-constructed frames represent a valid idle tick.
+ * Keeps SDL3 scancodes, mouse masks, events, and OS types out of src/game_core/. Every field
+ * is explicitly initialized so default-constructed frames represent a valid idle tick.
  */
 struct InputFrame {
-    bool move_up{false};                        ///< Upward movement intent (screen-space -Y).
-    bool move_down{false};                      ///< Downward movement intent (screen-space +Y).
-    bool move_left{false};                      ///< Leftward movement intent (screen-space -X).
-    bool move_right{false};                     ///< Rightward movement intent (screen-space +X).
-    bool action_primary{false};                 ///< Primary player action trigger state.
-    bool quit_requested{false};                 ///< Whether the platform requested a clean exit.
-    std::uint64_t tick_index{0ULL};             ///< Monotonic simulation tick counter starting at 0.
-    float dt_seconds{kFixedTimestepSeconds};    ///< Elapsed step duration in seconds (default 1/60 s).
+    bool move_up{false};                                  ///< Forward/upward movement intent.
+    bool move_down{false};                                ///< Backward/downward movement intent.
+    bool move_left{false};                                ///< Leftward/strafe-left movement intent.
+    bool move_right{false};                               ///< Rightward/strafe-right movement intent.
+    bool action_primary{false};                           ///< Legacy primary action state (Space).
+    bool quit_requested{false};                           ///< Whether the platform requested exit.
+    std::uint64_t tick_index{0ULL};                       ///< Monotonic simulation tick index.
+    float dt_seconds{kFixedTimestepSeconds};              ///< Elapsed step duration (default 1/60 s).
+    float look_delta_x{0.0F};                             ///< Horizontal orbit drag delta (+X right).
+    float look_delta_y{0.0F};                             ///< Vertical orbit drag delta (+Y down).
+    float zoom_delta{0.0F};                               ///< Scroll wheel ticks (+zoom in, -out).
+    bool mouse_left_held{false};                          ///< LMB held (free-orbit / LMB+RMB run).
+    bool mouse_right_held{false};                         ///< RMB held (steer-orbit & facing lock).
+    bool jump_held{false};                                ///< Jump key held state (Space).
+    bool jump_pressed{false};                             ///< Jump rising edge on this tick.
+    bool sprint_held{false};                              ///< Sprint key held state (Left/Right Shift).
+    std::uint32_t viewport_width{kDefaultViewportWidth};  ///< Drawable viewport width in px (> 0).
+    std::uint32_t viewport_height{kDefaultViewportHeight}; ///< Drawable viewport height in px (> 0).
 };
 
 /**
- * @brief Validates that an InputFrame carries a finite, strictly positive, bounded timestep.
+ * @brief Validates an InputFrame's timestep, analog look/zoom deltas, and viewport bounds.
  *
- * @param input Snapshot of player input and step timing for the current tick.
- * @return ErrorCode::Ok when input.dt_seconds is finite and within (0.0F, kMaxDeltaSeconds];
- *         ErrorCode::InvalidArgument otherwise.
+ * @param input Snapshot of player input, timing, and viewport dimensions for the current tick.
+ * @return ErrorCode::Ok when dt_seconds is finite in (0, kMaxDeltaSeconds], look/zoom deltas are
+ *         finite, and viewport dimensions are strictly positive; ErrorCode::InvalidArgument otherwise.
  */
 [[nodiscard]] ErrorCode validate_input_frame(const InputFrame& input) noexcept;
 

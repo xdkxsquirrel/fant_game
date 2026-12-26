@@ -160,3 +160,18 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::mat4_identity`, `mat4_multiply`, `mat4_transform_point`, `mat4_translation`, `mat4_rotation_y`, `mat4_rotation_x`, `mat4_scale`, `mat4_from_transform`, `mat4_look_at_rh`, `mat4_perspective_rh_zo`
   * `game_core::aabb_is_valid`, `aabb_intersects`, `ray_intersects_aabb`
   * `test_math_3d` CTest target
+
+
+### Issue #24 — Upgrade `InputFrame` and SDL3 `input_mapper` for 3D Hybrid MMO controls
+* **Date:** 2026-12-25
+* **Changes:**
+  * Extended `game_core::InputFrame` in `src/game_core/input_frame.hpp` with `kDefaultViewportWidth` (`1280U`), `kDefaultViewportHeight` (`720U`), `look_delta_x`, `look_delta_y`, `zoom_delta`, `mouse_left_held`, `mouse_right_held`, `jump_held`, `jump_pressed`, `sprint_held`, `viewport_width`, and `viewport_height` while preserving trivial copyability and existing fields.
+  * Updated `game_core::validate_input_frame` in `src/game_core/input_frame.cpp` to reject non-finite look/zoom deltas and zero viewport dimensions.
+  * Added caller-owned `platform_sdl3::InputPollState`, `update_jump_pressed_edge`, and stateful 4-arg `poll_input_frame(SDL_Window*, InputPollState&, std::uint64_t, float)` in `src/platform_sdl3/input_mapper.{hpp,cpp}` supporting LMB/RMB-gated orbit mouse motion, wheel zoom accumulation, rising-edge `jump_pressed`, Left/Right Shift `sprint_held`, window resize propagation, and best-effort relative mouse capture during LMB/RMB drags while retaining the 2-arg `poll_input_frame` overload until cutover.
+  * Expanded `tests/test_input_frame.cpp` and `tests/test_input_mapper.cpp` covering all new 3D validation guards, mouse/wheel/resize translation, jump rising edge, Shift sprint, and headless live polling.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kDefaultViewportWidth`, `game_core::kDefaultViewportHeight`
+  * Extended `game_core::InputFrame` & `game_core::validate_input_frame`
+  * `platform_sdl3::InputPollState`
+  * `platform_sdl3::update_jump_pressed_edge(InputPollState&, game_core::InputFrame&) noexcept`
+  * `platform_sdl3::poll_input_frame(SDL_Window*, InputPollState&, std::uint64_t, float) noexcept`
