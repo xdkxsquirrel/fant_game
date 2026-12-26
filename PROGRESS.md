@@ -175,3 +175,17 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `platform_sdl3::InputPollState`
   * `platform_sdl3::update_jump_pressed_edge(InputPollState&, game_core::InputFrame&) noexcept`
   * `platform_sdl3::poll_input_frame(SDL_Window*, InputPollState&, std::uint64_t, float) noexcept`
+
+
+### Issue #25 — Implement fixed-capacity `RenderScene3D` command buffer in `game_core`
+* **Date:** 2026-12-25
+* **Changes:**
+  * Added `src/game_core/render_scene_3d.hpp` and `src/game_core/render_scene_3d.cpp` in `namespace game_core` implementing `MeshId` (`Box`, `CharacterProxy`, `GroundGrid`), `CameraState3D`, `validate_camera_state_3d`, `DirectionalLight3D`, `DrawMeshCommand`, `DebugLineCommand`, and caller-owned trivially copyable `RenderScene3D` (`kMaxMeshCommands = 256U`, `kMaxDebugLines = 512U`, zero heap allocation, iterator-offset bounds-checked `push_mesh`/`push_line`/`get_mesh`/`get_line`, and atomic 12-edge `push_aabb_wireframe`).
+  * Added `src/game_core/render_scene_3d.cpp` to `game_core` and registered `test_render_scene_3d` (`tests/test_render_scene_3d.cpp`) in `CMakeLists.txt`.
+  * Added compile-time trivial-copyability checks and unit tests covering camera validation, FIFO mesh/line preservation, overflow `BufferFull` handling, atomic `push_aabb_wireframe`, out-of-bounds `std::nullopt`, and `clear()`/refill reuse.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::MeshId` (`Box`, `CharacterProxy`, `GroundGrid`)
+  * `game_core::CameraState3D`, `game_core::validate_camera_state_3d(const CameraState3D&) noexcept`
+  * `game_core::DirectionalLight3D`, `game_core::DrawMeshCommand`, `game_core::DebugLineCommand`
+  * `game_core::RenderScene3D` (`kMaxMeshCommands = 256U`, `kMaxDebugLines = 512U`, `clear`, `set_camera`, `camera`, `set_light`, `light`, `push_mesh`, `push_line`, `push_aabb_wireframe`, `mesh_count`, `mesh_capacity`, `line_count`, `line_capacity`, `get_mesh`, `get_line`)
+  * `test_render_scene_3d` CTest target
