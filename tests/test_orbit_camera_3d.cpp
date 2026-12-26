@@ -128,6 +128,34 @@ constexpr float kTolerance{1.0e-4F};
              "Extreme negative dy clamps pitch at min_pitch_radians") &&
          ok;
 
+    // Crosshair mouse-look mode must orbit yaw and pitch even with both LMB and RMB released.
+    game_core::OrbitCameraState crosshair_cam{};
+    const float ch_init_yaw{crosshair_cam.yaw_radians};
+    const float ch_init_pitch{crosshair_cam.pitch_radians};
+    game_core::InputFrame crosshair_input{};
+    crosshair_input.crosshair_cam_active = true;
+    // -50 px dx increases yaw by 0.225 rad; -30 px dy lowers pitch by 0.135 rad.
+    crosshair_input.look_delta_x = -50.0F;
+    crosshair_input.look_delta_y = -30.0F;
+    ok = check(
+             game_core::update_orbit_camera_3d(
+                 crosshair_cam,
+                 crosshair_input,
+                 origin,
+                 empty_arena,
+                 config,
+                 out_cam) == game_core::ErrorCode::Ok &&
+                 nearly_equal(
+                     crosshair_cam.yaw_radians,
+                     ch_init_yaw - (-50.0F * config.mouse_sensitivity_rad_per_px),
+                     kTolerance) &&
+                 nearly_equal(
+                     crosshair_cam.pitch_radians,
+                     ch_init_pitch + (-30.0F * config.mouse_sensitivity_rad_per_px),
+                     kTolerance),
+             "Crosshair mouse-look mode orbits yaw and pitch without LMB or RMB held") &&
+         ok;
+
     return ok;
 }
 

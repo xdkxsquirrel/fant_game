@@ -11,6 +11,7 @@ static_assert(
     std::is_trivially_copyable<game_core::InputFrame>::value,
     "InputFrame must be trivially copyable");
 static_assert(sizeof(game_core::InputFrame) > 0U, "InputFrame must have fixed non-zero size");
+static_assert(game_core::kSkillSlotCount == 4U, "Starter skill hotbar must expose 4 slots");
 
 namespace {
 
@@ -56,12 +57,24 @@ constexpr float kTolerance{1.0e-5F};
 
     // Verify all boolean flags default to false and timing/3D/viewport fields match defaults.
     const game_core::InputFrame input{};
+    bool all_skills_false{true};
+    // Inspect every starter skill slot (0..3) to ensure held and pressed flags default to false.
+    for (const bool held : input.skill_held) {
+        if (held) {
+            all_skills_false = false;
+        }
+    }
+    for (const bool pressed : input.skill_pressed) {
+        if (pressed) {
+            all_skills_false = false;
+        }
+    }
     ok = check(
              !input.move_up && !input.move_down && !input.move_left && !input.move_right &&
                  !input.action_primary && !input.quit_requested && !input.mouse_left_held &&
                  !input.mouse_right_held && !input.jump_held && !input.jump_pressed &&
-                 !input.sprint_held,
-             "Default InputFrame flags are all false") &&
+                 !input.sprint_held && !input.crosshair_cam_active && all_skills_false,
+             "Default InputFrame flags, skills 1-4, and crosshair_cam_active are all false") &&
          ok;
     ok = check(input.tick_index == 0ULL, "Default InputFrame tick_index is 0") && ok;
     ok = check(

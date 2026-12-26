@@ -185,8 +185,8 @@ ErrorCode update_orbit_camera_3d(
         return ErrorCode::InvalidArgument;
     }
 
-    // Apply Hybrid MMO mouse orbit strictly when LMB or RMB is held (free cursor never orbits).
-    if (input.mouse_left_held || input.mouse_right_held) {
+    // Apply mouse orbit while dragging LMB/RMB or while free mouse-look crosshair mode is active.
+    if (input.mouse_left_held || input.mouse_right_held || input.crosshair_cam_active) {
         const float delta_yaw{input.look_delta_x * config.mouse_sensitivity_rad_per_px};
         const float delta_pitch{input.look_delta_y * config.mouse_sensitivity_rad_per_px};
         camera.yaw_radians = wrap_angle_radians(camera.yaw_radians - delta_yaw);

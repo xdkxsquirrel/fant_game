@@ -68,9 +68,10 @@ struct OrbitCameraState {
 /**
  * @brief Steps the Hybrid MMO orbit camera, applies zoom & raycast occlusion, and emits CameraState3D.
  *
- * Orbits yaw/pitch strictly while LMB or RMB is held (free cursor never rotates the camera),
- * applies scroll-wheel zoom clamped to [min_distance, max_distance], and casts a deterministic
- * spring-arm ray from the character pivot against arena blocks and the ground clearance plane.
+ * Orbits yaw/pitch while LMB or RMB is held or while crosshair mouse-look mode is toggled on
+ * (free cursor never rotates the camera otherwise), applies scroll-wheel zoom clamped to
+ * [min_distance, max_distance], and casts a deterministic spring-arm ray from the character
+ * pivot against arena blocks and the ground clearance plane.
  *
  * @param camera Mutable persistent orbit camera state updated in place.
  * @param input Validated fixed-size player input snapshot for this tick.
