@@ -78,6 +78,7 @@ add_library(platform_sdl3 STATIC
     src/platform_sdl3/input_mapper.cpp
     src/platform_sdl3/renderer.cpp
     src/platform_sdl3/shader_loader.cpp
+    src/platform_sdl3/graybox_meshes.cpp
 )
 target_include_directories(platform_sdl3 PUBLIC src/platform_sdl3)
 target_compile_features(platform_sdl3 PUBLIC cxx_std_17)
@@ -175,6 +176,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_shader_loader PRIVATE platform_sdl3)
     fant_copy_runtime_dlls(test_shader_loader)
     add_test(NAME test_shader_loader COMMAND test_shader_loader)
+
+    add_executable(test_graybox_meshes tests/test_graybox_meshes.cpp)
+    target_compile_options(test_graybox_meshes PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_link_libraries(test_graybox_meshes PRIVATE platform_sdl3)
+    fant_copy_runtime_dlls(test_graybox_meshes)
+    add_test(NAME test_graybox_meshes COMMAND test_graybox_meshes)
 
     add_test(
         NAME game_client_headless_smoke
