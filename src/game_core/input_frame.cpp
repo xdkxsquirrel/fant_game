@@ -5,11 +5,11 @@
 namespace game_core {
 
 /**
- * @brief Validates that an InputFrame carries a finite, strictly positive, bounded timestep.
+ * @brief Validates an InputFrame's timestep, analog look/zoom deltas, and viewport bounds.
  *
- * @param input Snapshot of player input and step timing for the current tick.
- * @return ErrorCode::Ok if input.dt_seconds is finite and in (0.0F, kMaxDeltaSeconds];
- *         ErrorCode::InvalidArgument otherwise.
+ * @param input Snapshot of player input, timing, and viewport dimensions for the current tick.
+ * @return ErrorCode::Ok if timestep is finite in (0.0F, kMaxDeltaSeconds], look/zoom deltas are
+ *         finite, and viewport dimensions are non-zero; ErrorCode::InvalidArgument otherwise.
  */
 ErrorCode validate_input_frame(const InputFrame& input) noexcept {
     // Reject NaN and +/-Infinity timesteps before checking numeric bounds.
@@ -27,7 +27,18 @@ ErrorCode validate_input_frame(const InputFrame& input) noexcept {
         return ErrorCode::InvalidArgument;
     }
 
-    // All timestep invariants hold, so the input frame is valid for simulation.
+    // Reject non-finite mouse look or scroll zoom deltas before passing them to camera math.
+    if ((!std::isfinite(input.look_delta_x)) || (!std::isfinite(input.look_delta_y)) ||
+        (!std::isfinite(input.zoom_delta))) {
+        return ErrorCode::InvalidArgument;
+    }
+
+    // Reject zero viewport width or height to prevent division by zero in camera aspect ratio.
+    if ((input.viewport_width == 0U) || (input.viewport_height == 0U)) {
+        return ErrorCode::InvalidArgument;
+    }
+
+    // All timing, analog input, and viewport invariants hold.
     return ErrorCode::Ok;
 }
 

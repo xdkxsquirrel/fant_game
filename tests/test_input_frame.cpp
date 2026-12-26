@@ -54,17 +54,26 @@ constexpr float kTolerance{1.0e-5F};
 [[nodiscard]] bool test_default_input_frame() noexcept {
     bool ok{true};
 
-    // Verify all boolean flags default to false and timing/tick fields match defaults.
+    // Verify all boolean flags default to false and timing/3D/viewport fields match defaults.
     const game_core::InputFrame input{};
     ok = check(
              !input.move_up && !input.move_down && !input.move_left && !input.move_right &&
-                 !input.action_primary && !input.quit_requested,
+                 !input.action_primary && !input.quit_requested && !input.mouse_left_held &&
+                 !input.mouse_right_held && !input.jump_held && !input.jump_pressed &&
+                 !input.sprint_held,
              "Default InputFrame flags are all false") &&
          ok;
     ok = check(input.tick_index == 0ULL, "Default InputFrame tick_index is 0") && ok;
     ok = check(
-             nearly_equal(input.dt_seconds, game_core::kFixedTimestepSeconds, kTolerance),
-             "Default InputFrame dt_seconds equals kFixedTimestepSeconds") &&
+             nearly_equal(input.dt_seconds, game_core::kFixedTimestepSeconds, kTolerance) &&
+                 input.look_delta_x == 0.0F && input.look_delta_y == 0.0F &&
+                 input.zoom_delta == 0.0F,
+             "Default InputFrame dt_seconds and analog look/zoom deltas match defaults") &&
+         ok;
+    ok = check(
+             input.viewport_width == game_core::kDefaultViewportWidth &&
+                 input.viewport_height == game_core::kDefaultViewportHeight,
+             "Default InputFrame viewport dimensions default to 1280x720") &&
          ok;
 
     // Verify default InputFrame passes validation and yields zero movement direction.
@@ -83,9 +92,9 @@ constexpr float kTolerance{1.0e-5F};
 /**
  * @brief Verifies validate_input_frame across valid boundaries and invalid dt_seconds cases.
  *
- * @return true if all validation assertions pass; false otherwise.
+ * @return true if all timestep validation assertions pass; false otherwise.
  */
-[[nodiscard]] bool test_validate_input_frame() noexcept {
+[[nodiscard]] bool test_validate_input_frame_timing() noexcept {
     bool ok{true};
 
     // Verify exact upper boundary (dt_seconds == kMaxDeltaSeconds) is accepted.
@@ -151,6 +160,68 @@ constexpr float kTolerance{1.0e-5F};
     ok = check(
              game_core::validate_input_frame(over_max_dt) == game_core::ErrorCode::InvalidArgument,
              "dt_seconds > kMaxDeltaSeconds returns InvalidArgument") &&
+         ok;
+
+    return ok;
+}
+
+/**
+ * @brief Verifies validate_input_frame guards on look deltas, zoom delta, and viewport bounds.
+ *
+ * @return true if all 3D input validation checks pass; false otherwise.
+ */
+[[nodiscard]] bool test_validate_input_frame_3d_fields() noexcept {
+    bool ok{true};
+    const float nan_val{std::numeric_limits<float>::quiet_NaN()};
+    const float inf_val{std::numeric_limits<float>::infinity()};
+
+    // Reject non-finite look_delta_x, look_delta_y, and zoom_delta.
+    game_core::InputFrame bad_look_x{};
+    bad_look_x.look_delta_x = nan_val;
+    ok = check(
+             game_core::validate_input_frame(bad_look_x) == game_core::ErrorCode::InvalidArgument,
+             "NaN look_delta_x returns InvalidArgument") &&
+         ok;
+
+    game_core::InputFrame bad_look_y{};
+    bad_look_y.look_delta_y = inf_val;
+    ok = check(
+             game_core::validate_input_frame(bad_look_y) == game_core::ErrorCode::InvalidArgument,
+             "Inf look_delta_y returns InvalidArgument") &&
+         ok;
+
+    game_core::InputFrame bad_zoom{};
+    bad_zoom.zoom_delta = -inf_val;
+    ok = check(
+             game_core::validate_input_frame(bad_zoom) == game_core::ErrorCode::InvalidArgument,
+             "-Inf zoom_delta returns InvalidArgument") &&
+         ok;
+
+    // Reject zero viewport_width or viewport_height.
+    game_core::InputFrame zero_width{};
+    zero_width.viewport_width = 0U;
+    ok = check(
+             game_core::validate_input_frame(zero_width) == game_core::ErrorCode::InvalidArgument,
+             "viewport_width == 0 returns InvalidArgument") &&
+         ok;
+
+    game_core::InputFrame zero_height{};
+    zero_height.viewport_height = 0U;
+    ok = check(
+             game_core::validate_input_frame(zero_height) == game_core::ErrorCode::InvalidArgument,
+             "viewport_height == 0 returns InvalidArgument") &&
+         ok;
+
+    // Accept finite positive/negative analog deltas and custom positive viewport sizes.
+    game_core::InputFrame valid_3d{};
+    valid_3d.look_delta_x = -14.5F;
+    valid_3d.look_delta_y = 6.25F;
+    valid_3d.zoom_delta = -2.0F;
+    valid_3d.viewport_width = 1920U;
+    valid_3d.viewport_height = 1080U;
+    ok = check(
+             game_core::validate_input_frame(valid_3d) == game_core::ErrorCode::Ok,
+             "Valid 3D analog deltas and 1920x1080 viewport validate as Ok") &&
          ok;
 
     return ok;
@@ -285,7 +356,8 @@ int main() {
     // Run every test group unconditionally so all failures are reported in a single pass.
     bool all_ok{true};
     all_ok = test_default_input_frame() && all_ok;
-    all_ok = test_validate_input_frame() && all_ok;
+    all_ok = test_validate_input_frame_timing() && all_ok;
+    all_ok = test_validate_input_frame_3d_fields() && all_ok;
     all_ok = test_cardinal_and_opposing_inputs() && all_ok;
     all_ok = test_diagonal_normalization() && all_ok;
     return all_ok ? 0 : 1;

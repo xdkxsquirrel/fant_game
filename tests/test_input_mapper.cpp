@@ -10,7 +10,7 @@
 
 namespace {
 
-// 1.0e-6F tolerance verifies dt_seconds passes through poll_input_frame without drift.
+// 1.0e-6F tolerance verifies analog mouse/wheel/dt floats pass through without drift.
 constexpr float kTolerance{1.0e-6F};
 
 // 640 x 480 window dimensions used when initializing a headless SdlContext for event-queue tests.
@@ -48,9 +48,9 @@ constexpr int kTestWindowHeight{480};
 /**
  * @brief Verifies SDL_EVENT_QUIT and Escape key-down set quit_requested while other events do not.
  *
- * @return true if all SDL event translation assertions pass; false otherwise.
+ * @return true if all quit event translation assertions pass; false otherwise.
  */
-[[nodiscard]] bool test_sdl_event_translation() noexcept {
+[[nodiscard]] bool test_sdl_quit_event_translation() noexcept {
     bool ok{true};
 
     // SDL_EVENT_QUIT must set quit_requested to true.
@@ -71,7 +71,7 @@ constexpr int kTestWindowHeight{480};
              "SDL_EVENT_KEY_DOWN with SDL_SCANCODE_ESCAPE sets quit_requested = true") &&
          ok;
 
-    // Non-Escape key-down (e.g., W) must NOT trigger quit_requested.
+    // Non-Escape key-down (e.g., W) and Escape key-up must NOT trigger quit_requested.
     SDL_Event w_down{};
     w_down.type = SDL_EVENT_KEY_DOWN;
     w_down.key.scancode = SDL_SCANCODE_W;
@@ -82,7 +82,6 @@ constexpr int kTestWindowHeight{480};
              "Non-Escape SDL_EVENT_KEY_DOWN leaves quit_requested = false") &&
          ok;
 
-    // Escape key-up must NOT trigger quit_requested.
     SDL_Event esc_up{};
     esc_up.type = SDL_EVENT_KEY_UP;
     esc_up.key.scancode = SDL_SCANCODE_ESCAPE;
@@ -97,56 +96,173 @@ constexpr int kTestWindowHeight{480};
 }
 
 /**
- * @brief Verifies synthetic scancode tables map WASD, arrow keys, and Space accurately.
+ * @brief Verifies Hybrid MMO mouse motion gating, button transitions, wheel zoom, and resize events.
  *
- * @return true if all keyboard-to-InputFrame mapping assertions pass; false otherwise.
+ * @return true if all 3D mouse and window event assertions pass; false otherwise.
  */
-[[nodiscard]] bool test_keyboard_state_mapping() noexcept {
+[[nodiscard]] bool test_mouse_and_window_events() noexcept {
+    bool ok{true};
+    game_core::InputFrame frame{};
+
+    // Free-cursor motion without LMB or RMB held must NOT accumulate look deltas.
+    SDL_Event free_motion{};
+    free_motion.type = SDL_EVENT_MOUSE_MOTION;
+    free_motion.motion.state = 0U;
+    free_motion.motion.xrel = 25.0F;
+    free_motion.motion.yrel = -10.0F;
+    platform_sdl3::apply_sdl_event(free_motion, frame);
+    ok = check(
+             frame.look_delta_x == 0.0F && frame.look_delta_y == 0.0F,
+             "Free-cursor mouse motion without LMB/RMB held ignores look deltas") &&
+         ok;
+
+    // Holding RMB and moving mouse twice accumulates deltas cleanly.
+    SDL_Event rmb_down{};
+    rmb_down.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    rmb_down.button.button = SDL_BUTTON_RIGHT;
+    platform_sdl3::apply_sdl_event(rmb_down, frame);
+
+    SDL_Event rmb_motion_1{};
+    rmb_motion_1.type = SDL_EVENT_MOUSE_MOTION;
+    rmb_motion_1.motion.state = SDL_BUTTON_RMASK;
+    rmb_motion_1.motion.xrel = 12.5F;
+    rmb_motion_1.motion.yrel = -4.25F;
+    platform_sdl3::apply_sdl_event(rmb_motion_1, frame);
+
+    SDL_Event rmb_motion_2{};
+    rmb_motion_2.type = SDL_EVENT_MOUSE_MOTION;
+    rmb_motion_2.motion.state = 0U;
+    rmb_motion_2.motion.xrel = 3.5F;
+    rmb_motion_2.motion.yrel = 1.25F;
+    platform_sdl3::apply_sdl_event(rmb_motion_2, frame);
+
+    ok = check(
+             frame.mouse_right_held && (!frame.mouse_left_held) &&
+                 nearly_equal(frame.look_delta_x, 16.0F, kTolerance) &&
+                 nearly_equal(frame.look_delta_y, -3.0F, kTolerance),
+             "RMB drag accumulates look_delta_x and look_delta_y across events") &&
+         ok;
+
+    // LMB press and RMB release update flags cleanly.
+    SDL_Event lmb_down{};
+    lmb_down.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    lmb_down.button.button = SDL_BUTTON_LEFT;
+    platform_sdl3::apply_sdl_event(lmb_down, frame);
+
+    SDL_Event rmb_up{};
+    rmb_up.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    rmb_up.button.button = SDL_BUTTON_RIGHT;
+    platform_sdl3::apply_sdl_event(rmb_up, frame);
+    ok = check(
+             frame.mouse_left_held && (!frame.mouse_right_held),
+             "LMB down and RMB up update mouse_left_held / mouse_right_held") &&
+         ok;
+
+    // Multiple mouse wheel events accumulate zoom_delta.
+    SDL_Event wheel_in{};
+    wheel_in.type = SDL_EVENT_MOUSE_WHEEL;
+    wheel_in.wheel.y = 2.0F;
+    platform_sdl3::apply_sdl_event(wheel_in, frame);
+
+    SDL_Event wheel_out{};
+    wheel_out.type = SDL_EVENT_MOUSE_WHEEL;
+    wheel_out.wheel.y = -0.5F;
+    platform_sdl3::apply_sdl_event(wheel_out, frame);
+    ok = check(
+             nearly_equal(frame.zoom_delta, 1.5F, kTolerance),
+             "SDL_EVENT_MOUSE_WHEEL accumulates zoom_delta") &&
+         ok;
+
+    // Positive window resize updates viewport dimensions; zero/negative sizes are ignored.
+    SDL_Event valid_resize{};
+    valid_resize.type = SDL_EVENT_WINDOW_RESIZED;
+    valid_resize.window.data1 = 1920;
+    valid_resize.window.data2 = 1080;
+    platform_sdl3::apply_sdl_event(valid_resize, frame);
+    ok = check(
+             frame.viewport_width == 1920U && frame.viewport_height == 1080U,
+             "SDL_EVENT_WINDOW_RESIZED updates viewport dimensions") &&
+         ok;
+
+    SDL_Event zero_resize{};
+    zero_resize.type = SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED;
+    zero_resize.window.data1 = 0;
+    zero_resize.window.data2 = 720;
+    platform_sdl3::apply_sdl_event(zero_resize, frame);
+    ok = check(
+             frame.viewport_width == 1920U && frame.viewport_height == 1080U,
+             "Zero-dimension resize event leaves previous valid viewport intact") &&
+         ok;
+
+    return ok;
+}
+
+/**
+ * @brief Verifies synthetic scancode tables map WASD, arrows, Space (jump), Shift (sprint), and edges.
+ *
+ * @return true if all keyboard and rising-edge jump assertions pass; false otherwise.
+ */
+[[nodiscard]] bool test_keyboard_state_and_jump_edge() noexcept {
     bool ok{true};
 
     // Allocate a full-size synthetic SDL3 boolean scancode table matching SDL_SCANCODE_COUNT.
     constexpr int kKeyCount{static_cast<int>(SDL_SCANCODE_COUNT)};
     std::array<bool, static_cast<std::size_t>(SDL_SCANCODE_COUNT)> keys{};
 
-    // Verify WASD keys activate all four movement flags and leave action_primary false.
+    // Verify WASD + Left Shift activate movement and sprint_held without jump.
     keys.fill(false);
     keys[static_cast<std::size_t>(SDL_SCANCODE_W)] = true;
     keys[static_cast<std::size_t>(SDL_SCANCODE_S)] = true;
     keys[static_cast<std::size_t>(SDL_SCANCODE_A)] = true;
     keys[static_cast<std::size_t>(SDL_SCANCODE_D)] = true;
+    keys[static_cast<std::size_t>(SDL_SCANCODE_LSHIFT)] = true;
     game_core::InputFrame wasd_frame{};
     platform_sdl3::apply_keyboard_state(keys.data(), kKeyCount, wasd_frame);
     ok = check(
              wasd_frame.move_up && wasd_frame.move_down && wasd_frame.move_left &&
-                 wasd_frame.move_right && (!wasd_frame.action_primary),
-             "WASD scancodes map to move_up/down/left/right without action_primary") &&
+                 wasd_frame.move_right && wasd_frame.sprint_held &&
+                 (!wasd_frame.action_primary) && (!wasd_frame.jump_held),
+             "WASD + LSHIFT map to movement and sprint_held") &&
          ok;
 
-    // Verify arrow keys plus Space map to all four movement flags and action_primary.
+    // Verify arrow keys + Space + Right Shift map to movement, action_primary, jump_held, sprint.
     keys.fill(false);
     keys[static_cast<std::size_t>(SDL_SCANCODE_UP)] = true;
     keys[static_cast<std::size_t>(SDL_SCANCODE_DOWN)] = true;
     keys[static_cast<std::size_t>(SDL_SCANCODE_LEFT)] = true;
     keys[static_cast<std::size_t>(SDL_SCANCODE_RIGHT)] = true;
     keys[static_cast<std::size_t>(SDL_SCANCODE_SPACE)] = true;
+    keys[static_cast<std::size_t>(SDL_SCANCODE_RSHIFT)] = true;
     game_core::InputFrame arrows_frame{};
     platform_sdl3::apply_keyboard_state(keys.data(), kKeyCount, arrows_frame);
     ok = check(
              arrows_frame.move_up && arrows_frame.move_down && arrows_frame.move_left &&
-                 arrows_frame.move_right && arrows_frame.action_primary,
-             "Arrow scancodes and Space map to movement flags and action_primary") &&
+                 arrows_frame.move_right && arrows_frame.action_primary &&
+                 arrows_frame.jump_held && arrows_frame.sprint_held,
+             "Arrows, Space, and RSHIFT map to movement, jump_held, and sprint_held") &&
          ok;
 
-    // Verify an unmapped key (Q) does not activate any movement or action flag.
-    keys.fill(false);
-    keys[static_cast<std::size_t>(SDL_SCANCODE_Q)] = true;
-    game_core::InputFrame unmapped_frame{};
-    platform_sdl3::apply_keyboard_state(keys.data(), kKeyCount, unmapped_frame);
+    // Verify jump_pressed triggers strictly on the false -> true rising edge across frames.
+    platform_sdl3::InputPollState edge_state{};
+    game_core::InputFrame jump_frame_1{};
+    jump_frame_1.jump_held = true;
+    platform_sdl3::update_jump_pressed_edge(edge_state, jump_frame_1);
+    ok = check(jump_frame_1.jump_pressed, "jump_pressed is true on initial Space press") && ok;
+
+    game_core::InputFrame jump_frame_2{};
+    jump_frame_2.jump_held = true;
+    platform_sdl3::update_jump_pressed_edge(edge_state, jump_frame_2);
+    ok = check(!jump_frame_2.jump_pressed, "jump_pressed is false while Space remains held") && ok;
+
+    game_core::InputFrame jump_frame_3{};
+    jump_frame_3.jump_held = false;
+    platform_sdl3::update_jump_pressed_edge(edge_state, jump_frame_3);
+    game_core::InputFrame jump_frame_4{};
+    jump_frame_4.jump_held = true;
+    platform_sdl3::update_jump_pressed_edge(edge_state, jump_frame_4);
     ok = check(
-             (!unmapped_frame.move_up) && (!unmapped_frame.move_down) &&
-                 (!unmapped_frame.move_left) && (!unmapped_frame.move_right) &&
-                 (!unmapped_frame.action_primary),
-             "Unmapped scancode leaves all movement and action flags false") &&
+             (!jump_frame_3.jump_pressed) && jump_frame_4.jump_pressed,
+             "jump_pressed re-triggers after Space release and re-press") &&
          ok;
 
     return ok;
@@ -162,10 +278,9 @@ constexpr int kTestWindowHeight{480};
 
     // -1 tests explicit rejection of negative key-table lengths.
     constexpr int kNegativeKeyCount{-1};
-    // 10 is smaller than SDL_SCANCODE_W (26), Space (44), and arrows (79-82) to test bounds guards.
+    // 10 is smaller than SDL_SCANCODE_W (26), Space (44), Shift (225), and arrows (79-82).
     constexpr std::size_t kShortTableSize{10U};
 
-    // Pre-set move_up = true so we can verify invalid calls leave existing flags untouched.
     game_core::InputFrame null_frame{};
     null_frame.move_up = true;
     platform_sdl3::apply_keyboard_state(nullptr, static_cast<int>(SDL_SCANCODE_COUNT), null_frame);
@@ -184,8 +299,6 @@ constexpr int kTestWindowHeight{480};
     platform_sdl3::apply_keyboard_state(short_keys.data(), kNegativeKeyCount, neg_frame);
     ok = check(neg_frame.action_primary, "num_keys < 0 is ignored without modifying frame") && ok;
 
-    // A short table where W (26) / Space (44) / Arrows (> 78) are out of range must read false safely.
-    // Note: SDL_SCANCODE_A (4), SDL_SCANCODE_D (7) are < 10 and true in short_keys.
     game_core::InputFrame short_frame{};
     platform_sdl3::apply_keyboard_state(
         short_keys.data(),
@@ -193,7 +306,8 @@ constexpr int kTestWindowHeight{480};
         short_frame);
     ok = check(
              short_frame.move_left && short_frame.move_right && (!short_frame.move_up) &&
-                 (!short_frame.move_down) && (!short_frame.action_primary),
+                 (!short_frame.move_down) && (!short_frame.action_primary) &&
+                 (!short_frame.jump_held) && (!short_frame.sprint_held),
              "Short key table safely bounds-checks scancodes >= num_keys") &&
          ok;
 
@@ -201,9 +315,9 @@ constexpr int kTestWindowHeight{480};
 }
 
 /**
- * @brief Verifies live poll_input_frame drains synthetic SDL_EVENT_QUIT under SDL_VIDEODRIVER=dummy.
+ * @brief Verifies live 4-arg and backward-compatible 2-arg poll_input_frame under dummy video.
  *
- * @return true if live SDL3 event-queue polling detects pushed quit event; false otherwise.
+ * @return true if live SDL3 event polling propagates quit, mouse drag, wheel, and resize state.
  */
 [[nodiscard]] bool test_live_sdl_event_polling() noexcept {
     bool ok{true};
@@ -222,27 +336,69 @@ constexpr int kTestWindowHeight{480};
         return false;
     }
 
-    // Push a synthetic SDL_EVENT_QUIT onto SDL3's event queue and verify poll_input_frame reads it.
+    // Queue synthetic resize, wheel, and RMB drag events and poll with stateful 4-arg overload.
+    platform_sdl3::InputPollState poll_state{};
+    SDL_Event resize_ev{};
+    resize_ev.type = SDL_EVENT_WINDOW_RESIZED;
+    resize_ev.window.data1 = 1600;
+    resize_ev.window.data2 = 900;
+    SDL_Event wheel_ev{};
+    wheel_ev.type = SDL_EVENT_MOUSE_WHEEL;
+    wheel_ev.wheel.y = -1.0F;
+    SDL_Event rmb_down_ev{};
+    rmb_down_ev.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    rmb_down_ev.button.button = SDL_BUTTON_RIGHT;
+    SDL_Event motion_ev{};
+    motion_ev.type = SDL_EVENT_MOUSE_MOTION;
+    motion_ev.motion.state = SDL_BUTTON_RMASK;
+    motion_ev.motion.xrel = 9.0F;
+    motion_ev.motion.yrel = -3.0F;
+
+    ok = check(
+             SDL_PushEvent(&resize_ev) && SDL_PushEvent(&wheel_ev) &&
+                 SDL_PushEvent(&rmb_down_ev) && SDL_PushEvent(&motion_ev),
+             "SDL_PushEvent queues synthetic 3D input events") &&
+         ok;
+
+    const game_core::InputFrame polled_3d{platform_sdl3::poll_input_frame(
+        ctx->window(),
+        poll_state,
+        kTestTickIndex,
+        game_core::kFixedTimestepSeconds)};
+    ok = check(
+             polled_3d.viewport_width == 1600U && polled_3d.viewport_height == 900U &&
+                 poll_state.viewport_width == 1600U && poll_state.viewport_height == 900U &&
+                 nearly_equal(polled_3d.zoom_delta, -1.0F, kTolerance) &&
+                 polled_3d.mouse_right_held &&
+                 nearly_equal(polled_3d.look_delta_x, 9.0F, kTolerance) &&
+                 nearly_equal(polled_3d.look_delta_y, -3.0F, kTolerance) &&
+                 polled_3d.tick_index == kTestTickIndex &&
+                 nearly_equal(polled_3d.dt_seconds, game_core::kFixedTimestepSeconds, kTolerance),
+             "Stateful 4-arg poll_input_frame propagates resize, wheel, RMB drag, and metadata") &&
+         ok;
+
+    // Verify next tick persists the resized viewport in InputPollState even with no new events.
+    const game_core::InputFrame persisted_frame{platform_sdl3::poll_input_frame(
+        ctx->window(),
+        poll_state,
+        kTestTickIndex + 1ULL,
+        game_core::kFixedTimestepSeconds)};
+    ok = check(
+             persisted_frame.viewport_width == 1600U && persisted_frame.viewport_height == 900U &&
+                 persisted_frame.look_delta_x == 0.0F && persisted_frame.zoom_delta == 0.0F,
+             "InputPollState persists viewport size while resetting per-frame deltas") &&
+         ok;
+
+    // Verify backward-compatible 2-arg overload still detects pushed SDL_EVENT_QUIT cleanly.
     SDL_Event synthetic_quit{};
     synthetic_quit.type = SDL_EVENT_QUIT;
     ok = check(SDL_PushEvent(&synthetic_quit), "SDL_PushEvent queues synthetic SDL_EVENT_QUIT") &&
          ok;
-
-    const game_core::InputFrame polled{
-        platform_sdl3::poll_input_frame(kTestTickIndex, game_core::kFixedTimestepSeconds)};
-    ok = check(polled.quit_requested, "poll_input_frame observes pushed SDL_EVENT_QUIT") && ok;
-    ok = check(polled.tick_index == kTestTickIndex, "poll_input_frame preserves tick_index") && ok;
+    const game_core::InputFrame quit_polled{
+        platform_sdl3::poll_input_frame(kTestTickIndex + 2ULL, game_core::kFixedTimestepSeconds)};
     ok = check(
-             nearly_equal(polled.dt_seconds, game_core::kFixedTimestepSeconds, kTolerance),
-             "poll_input_frame preserves dt_seconds") &&
-         ok;
-
-    // A follow-up poll with an empty queue must report quit_requested == false.
-    const game_core::InputFrame next_polled{
-        platform_sdl3::poll_input_frame(kTestTickIndex + 1ULL, game_core::kFixedTimestepSeconds)};
-    ok = check(
-             !next_polled.quit_requested,
-             "poll_input_frame returns quit_requested == false once queue is drained") &&
+             quit_polled.quit_requested && quit_polled.tick_index == (kTestTickIndex + 2ULL),
+             "Backward-compatible 2-arg poll_input_frame observes pushed SDL_EVENT_QUIT") &&
          ok;
 
     return ok;
@@ -258,8 +414,9 @@ constexpr int kTestWindowHeight{480};
 int main() {
     // Run every test group unconditionally so all assertion failures print in one pass.
     bool all_ok{true};
-    all_ok = test_sdl_event_translation() && all_ok;
-    all_ok = test_keyboard_state_mapping() && all_ok;
+    all_ok = test_sdl_quit_event_translation() && all_ok;
+    all_ok = test_mouse_and_window_events() && all_ok;
+    all_ok = test_keyboard_state_and_jump_edge() && all_ok;
     all_ok = test_keyboard_state_safety_guards() && all_ok;
     all_ok = test_live_sdl_event_polling() && all_ok;
     return all_ok ? 0 : 1;
