@@ -229,3 +229,14 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::init_world_3d(WorldState3D&) noexcept`
   * `game_core::tick_3d(WorldState3D&, const InputFrame&, RenderScene3D&) noexcept`
   * `test_simulation_3d` CTest target
+
+
+### Issue #30 — Implement RAII `GpuContext` for resizable `SDL_GPU` window, depth target, and headless mode
+* **Date:** 2026-12-25
+* **Changes:**
+  * Added `src/platform_sdl3/gpu_context.hpp` and `src/platform_sdl3/gpu_context.cpp` in `namespace platform_sdl3` providing `GpuContextConfig` (`1280 x 720`, `resizable`, `enable_vsync`, `debug_mode`, `headless`) and move-only RAII `GpuContext` managing SDL3 video, resizable window, `SDL_GPUDevice` (`SDL_GPU_SHADERFORMAT_DXBC`), window swapchain claim + best-effort VSync, `D32_FLOAT` depth texture allocation/resize (`ensure_depth_texture`), explicit headless CI mode, and strict reverse-order teardown across normal exit, partial-init errors, and moves.
+  * Added `src/platform_sdl3/gpu_context.cpp` to `platform_sdl3` and registered headless `test_gpu_context` (`tests/test_gpu_context.cpp`, `fant_copy_runtime_dlls`, `ENVIRONMENT "SDL_VIDEODRIVER=dummy"`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `platform_sdl3::GpuContextConfig`
+  * `platform_sdl3::GpuContext` (`kDepthFormat`, `create`, `ensure_depth_texture`, `window`, `device`, `depth_texture`, `swapchain_format`, `drawable_width`, `drawable_height`, `is_headless`, `is_valid`)
+  * `test_gpu_context` CTest target
