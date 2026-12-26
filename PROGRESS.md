@@ -189,3 +189,18 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::DirectionalLight3D`, `game_core::DrawMeshCommand`, `game_core::DebugLineCommand`
   * `game_core::RenderScene3D` (`kMaxMeshCommands = 256U`, `kMaxDebugLines = 512U`, `clear`, `set_camera`, `camera`, `set_light`, `light`, `push_mesh`, `push_line`, `push_aabb_wireframe`, `mesh_count`, `mesh_capacity`, `line_count`, `line_capacity`, `get_mesh`, `get_line`)
   * `test_render_scene_3d` CTest target
+
+
+### Issue #26 — Implement modular 3D graybox arena, AABB collision, and movement/jump physics
+* **Date:** 2026-12-25
+* **Changes:**
+  * Added `src/game_core/arena_physics_3d.hpp` and `src/game_core/arena_physics_3d.cpp` in `namespace game_core` defining `MovementConfig` (centralized run/sprint/jump/gravity/accel/turn/coyote/buffer/collider tuning), `StaticBlock3D`, fixed-capacity `ArenaGeometry3D` (`kMaxBlocks = 32U`, `60 m x 60 m` floor bounds), `Player3DState`, `build_default_graybox_arena` (stepped jump platforms, elevated terrace + high jump pad, 4 tall occlusion pillars, cover wall, low jump block, and overhead archway with clear origin spawn), `compute_player_aabb`, `validate_movement_config`, and `step_player_movement_3d`.
+  * Implemented FFXIV-Legacy camera-relative WASD + LMB/RMB forward run, RMB camera-forward facing lock, Shift sprint, coyote time, pre-landing jump buffer, light-to-moderate mid-air steering, strict-overlap separated-axis sweeps (X, Z wall-sliding; Y platform landing and ceiling stop), and outer perimeter clamping.
+  * Added `src/game_core/arena_physics_3d.cpp` to `game_core` and registered `test_arena_physics_3d` (`tests/test_arena_physics_3d.cpp`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::MovementConfig`, `game_core::StaticBlock3D`, `game_core::ArenaGeometry3D`, `game_core::Player3DState`
+  * `game_core::build_default_graybox_arena() noexcept`
+  * `game_core::compute_player_aabb(const Vec3f&, const MovementConfig&) noexcept`
+  * `game_core::validate_movement_config(const MovementConfig&) noexcept`
+  * `game_core::step_player_movement_3d(Player3DState&, const InputFrame&, float, const ArenaGeometry3D&, const MovementConfig&) noexcept`
+  * `test_arena_physics_3d` CTest target
