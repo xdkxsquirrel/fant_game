@@ -133,6 +133,19 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_client` executable (`--max-frames <positive-integer>`)
   * `tests/check_boundary_isolation.cmake` (`game_core_boundary_isolation` CTest check)
 
+### Issue #29 — Implement HLSL-to-DXBC (`d3dcompiler_47`) shader loader and graybox/debug-line shaders
+* **Date:** 2026-12-25
+* **Changes:**
+  * Added `src/platform_sdl3/shader_loader.hpp` and `src/platform_sdl3/shader_loader.cpp` in `namespace platform_sdl3` providing `ShaderStage`, `CompiledShader`, `ShaderPair`, `compile_hlsl_to_dxbc` (wrapping Windows `D3DCompile` / `d3dcompiler_47` with RAII COM blob release and `noexcept` allocation guards), `compile_graybox_lit_shaders`, and `compile_debug_line_shaders`.
+  * Built-in SM 5.1 HLSL shaders follow `SDL_GPU` D3D12 rules (`TEXCOORD0`/`TEXCOORD1` vertex semantics, `register(b0, space1)` vertex uniform buffers, `register(b0, space3)` fragment uniform buffers, `column_major float4x4`).
+  * Linked `d3dcompiler_47` privately into `platform_sdl3` on `WIN32`, added `src/platform_sdl3/shader_loader.cpp`, and registered headless `test_shader_loader` (`tests/test_shader_loader.cpp`, `fant_copy_runtime_dlls`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `platform_sdl3::ShaderStage` (`Vertex`, `Fragment`)
+  * `platform_sdl3::CompiledShader`, `platform_sdl3::ShaderPair`
+  * `platform_sdl3::compile_hlsl_to_dxbc(...) noexcept`
+  * `platform_sdl3::compile_graybox_lit_shaders() noexcept`
+  * `platform_sdl3::compile_debug_line_shaders() noexcept`
+  * `test_shader_loader` CTest target
 
 ### Issue #23 — Add MISRA C++17 3D math types, matrices, and ray/AABB helpers
 * **Date:** 2026-12-22
