@@ -252,3 +252,14 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `platform_sdl3::build_mesh_geometry(game_core::MeshId)`
   * `platform_sdl3::append_ground_grid_lines(...)`
   * `test_graybox_meshes` CTest target
+
+
+### Issue #32 — Implement `SDL_GPU` 3D lit-graybox and debug-line renderer (`Renderer3D`)
+* **Date:** 2026-12-25
+* **Changes:**
+  * Added `src/platform_sdl3/renderer_3d.hpp` and `src/platform_sdl3/renderer_3d.cpp` in `namespace platform_sdl3` providing move-only RAII `Renderer3D` managing the depth-tested directional-lit triangle pipeline (`SDL_GPU_CULLMODE_BACK`, CCW front face, `D32_FLOAT` `LESS` depth test/write), the depth-tested `LINELIST` debug/grid line pipeline, static GPU vertex/index buffers uploaded once for all `game_core::MeshId` primitives (`Box`, `CharacterProxy`, `GroundGrid`), and a reusable dynamic line vertex + staging transfer buffer (`4096U` vertices, zero per-frame allocations).
+  * Implemented `Renderer3D::render(GpuContext&, const game_core::RenderScene3D&)` supporting minimized-window swapchain skips, live depth-target resize via `GpuContext::ensure_depth_texture`, meter-scale ground grid + `DebugLineCommand` uploads, per-mesh uniform push, and headless verification mode matching `GpuContext::is_headless()`.
+  * Added `src/platform_sdl3/renderer_3d.cpp` to `platform_sdl3` and registered headless `test_renderer_3d` (`tests/test_renderer_3d.cpp`, `fant_copy_runtime_dlls`, `ENVIRONMENT "SDL_VIDEODRIVER=dummy"`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `platform_sdl3::Renderer3D` (`create`, `render`, `is_valid`, `is_headless`)
+  * `test_renderer_3d` CTest target
