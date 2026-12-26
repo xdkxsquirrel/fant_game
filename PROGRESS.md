@@ -240,3 +240,15 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `platform_sdl3::GpuContextConfig`
   * `platform_sdl3::GpuContext` (`kDepthFormat`, `create`, `ensure_depth_texture`, `window`, `device`, `depth_texture`, `swapchain_format`, `drawable_width`, `drawable_height`, `is_headless`, `is_valid`)
   * `test_gpu_context` CTest target
+
+
+### Issue #31 — Implement procedural 3D graybox meshes (`Box`, `CharacterProxy` with visor, `GroundGrid`)
+* **Date:** 2026-12-25
+* **Changes:**
+  * Added `src/platform_sdl3/graybox_meshes.hpp` and `src/platform_sdl3/graybox_meshes.cpp` in `namespace platform_sdl3` defining tightly packed vertex structs (`LitVertex3D` = 24 bytes, `DebugLineVertex3D` = 28 bytes), `MeshGeometry3D`, exhaustive `build_mesh_geometry(game_core::MeshId)` (flat-shaded CCW unit `Box`, 12-sided upright cylinder + protruding `-Z` forward visor `CharacterProxy`, and `+Y` `GroundGrid` quad), and `append_ground_grid_lines` (paired `LINELIST` vertices shading origin, major, and minor meter-scale grid lines).
+  * Added `src/platform_sdl3/graybox_meshes.cpp` to `platform_sdl3` and registered headless `test_graybox_meshes` (`tests/test_graybox_meshes.cpp`, `fant_copy_runtime_dlls`) in `CMakeLists.txt` verifying bounds, outward CCW triangle winding, unit-length normals, forward visor orientation, and grid-line edge cases.
+* **Public Interfaces / CMake Targets Available:**
+  * `platform_sdl3::LitVertex3D`, `platform_sdl3::DebugLineVertex3D`, `platform_sdl3::MeshGeometry3D`
+  * `platform_sdl3::build_mesh_geometry(game_core::MeshId)`
+  * `platform_sdl3::append_ground_grid_lines(...)`
+  * `test_graybox_meshes` CTest target
