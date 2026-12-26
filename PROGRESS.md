@@ -132,3 +132,18 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
 * **Public Interfaces / CMake Targets Available:**
   * `game_client` executable (`--max-frames <positive-integer>`)
   * `tests/check_boundary_isolation.cmake` (`game_core_boundary_isolation` CTest check)
+
+
+### Issue #23 — Add MISRA C++17 3D math types, matrices, and ray/AABB helpers
+* **Date:** 2026-12-22
+* **Changes:**
+  * Added `src/game_core/math_3d.hpp` and `src/game_core/math_3d.cpp` in `namespace game_core` locking the canonical right-handed Y-up coordinate system (`+X` right, `+Y` up, `-Z` forward, `1.0F = 1 meter`, column-major `Mat4f`, zero-to-one `[0, 1]` NDC clip depth matching `SDL_GPU`).
+  * Implemented trivially copyable `Vec3f`, `Mat4f`, `Transform3D`, `Aabb3D`, and `Ray3D` with safe single-precision vector/angle ops, TRS matrix builders, right-handed `mat4_look_at_rh`, `[0, 1]` `mat4_perspective_rh_zo`, AABB validation/overlap, and axis-parallel-safe slab `ray_intersects_aabb`.
+  * Added `src/game_core/math_3d.cpp` to `game_core` and registered `test_math_3d` (`tests/test_math_3d.cpp`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kPi`, `kTwoPi`, `kHalfPi`, `kDegToRad`
+  * `game_core::Vec3f`, `Mat4f`, `Transform3D`, `Aabb3D`, `Ray3D`
+  * `game_core::vec3_add`, `vec3_sub`, `vec3_scale`, `vec3_dot`, `vec3_cross`, `vec3_length_sq`, `vec3_length`, `normalize_vec3`, `yaw_forward_xz`, `yaw_right_xz`, `wrap_angle_radians`
+  * `game_core::mat4_identity`, `mat4_multiply`, `mat4_transform_point`, `mat4_translation`, `mat4_rotation_y`, `mat4_rotation_x`, `mat4_scale`, `mat4_from_transform`, `mat4_look_at_rh`, `mat4_perspective_rh_zo`
+  * `game_core::aabb_is_valid`, `aabb_intersects`, `ray_intersects_aabb`
+  * `test_math_3d` CTest target

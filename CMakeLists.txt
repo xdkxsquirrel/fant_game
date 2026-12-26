@@ -59,6 +59,7 @@ endfunction()
 
 add_library(game_core STATIC
     src/game_core/types.cpp
+    src/game_core/math_3d.cpp
     src/game_core/input_frame.cpp
     src/game_core/render_command.cpp
     src/game_core/simulation.cpp
@@ -93,6 +94,10 @@ if(BUILD_TESTING)
     add_executable(test_core_types tests/test_core_types.cpp)
     target_link_libraries(test_core_types PRIVATE game_core game_core_strict_options)
     add_test(NAME test_core_types COMMAND test_core_types)
+
+    add_executable(test_math_3d tests/test_math_3d.cpp)
+    target_link_libraries(test_math_3d PRIVATE game_core game_core_strict_options)
+    add_test(NAME test_math_3d COMMAND test_math_3d)
 
     add_executable(test_input_frame tests/test_input_frame.cpp)
     target_link_libraries(test_input_frame PRIVATE game_core game_core_strict_options)
