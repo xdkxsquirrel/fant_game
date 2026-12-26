@@ -24,10 +24,24 @@ set(VIOLATIONS "")
 
 foreach(FILE_PATH IN LISTS GAME_CORE_FILES)
     file(READ "${FILE_PATH}" FILE_CONTENT)
+    string(TOLOWER "${FILE_CONTENT}" FILE_CONTENT_LOWER)
 
     # Forbid any SDL header inclusion inside src/game_core/
     if(FILE_CONTENT MATCHES "#include[ \t]*[<\"]SDL")
         list(APPEND VIOLATIONS "${FILE_PATH}: forbidden SDL #include detected")
+    endif()
+
+    # Forbid Windows and Direct3D OS/graphics headers inside src/game_core/
+    if(FILE_CONTENT_LOWER MATCHES "#include[ \t]*[<\"]d3dcompiler\\.h[>\"]")
+        list(APPEND VIOLATIONS "${FILE_PATH}: forbidden d3dcompiler.h #include detected")
+    endif()
+
+    if(FILE_CONTENT_LOWER MATCHES "#include[ \t]*[<\"]d3d12\\.h[>\"]")
+        list(APPEND VIOLATIONS "${FILE_PATH}: forbidden d3d12.h #include detected")
+    endif()
+
+    if(FILE_CONTENT_LOWER MATCHES "#include[ \t]*[<\"]windows\\.h[>\"]")
+        list(APPEND VIOLATIONS "${FILE_PATH}: forbidden windows.h #include detected")
     endif()
 
     # Forbid dynamic standard containers inside src/game_core/

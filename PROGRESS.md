@@ -263,3 +263,15 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
 * **Public Interfaces / CMake Targets Available:**
   * `platform_sdl3::Renderer3D` (`create`, `render`, `is_valid`, `is_headless`)
   * `test_renderer_3d` CTest target
+
+
+### Issue #33 — Wire 1280x720 resizable 3D `game_client` main loop, `--headless` smoke test, and remove superseded 2D files
+* **Date:** 2026-12-25
+* **Changes:**
+  * Rewrote `src/platform_sdl3/main.cpp` to wire `GpuContext` (1280x720 resizable `SDL_GPU` window, VSync, explicit `--headless` CLI flag and `SDL_VIDEODRIVER=dummy` auto-headless fallback), `Renderer3D` (destroyed strictly before `GpuContext`), `game_core::WorldState3D` + `init_world_3d`, `RenderScene3D`, `FrameClock`, and `InputPollState` (consuming one-shot `look_delta_x/y`, `zoom_delta`, and `jump_pressed` strictly on `step == 0U` during multi-step catch-up frames).
+  * Removed superseded Milestone 1 2D framework files (`render_command.{hpp,cpp}`, `simulation.{hpp,cpp}`, `sdl_context.{hpp,cpp}`, `renderer.{hpp,cpp}`, `test_render_command_buffer.cpp`, `test_simulation.cpp`, `test_sdl_context.cpp`, `test_sdl_renderer.cpp`) and decoupled `tests/test_input_mapper.cpp` from deleted `SdlContext`.
+  * Updated `CMakeLists.txt` (`game_client_headless_smoke` runs `game_client --headless --max-frames 5`) and strengthened `tests/check_boundary_isolation.cmake` to reject `<d3dcompiler.h>`, `<d3d12.h>`, and `<windows.h>` includes inside `src/game_core/`.
+  * Verified both headless CTest (`17/17`), `clang-tidy`, and live 5-frame D3D12 `SDL_GPU` execution (`build/game_client.exe --max-frames 5` exited `0` with zero errors).
+* **Public Interfaces / CMake Targets Available:**
+  * `game_client` 3D sandbox executable (`[--headless] [--max-frames <positive-integer>]`)
+  * Milestone 2 (`epic:3d-movement-sandbox`) complete across `game_core` and `platform_sdl3`

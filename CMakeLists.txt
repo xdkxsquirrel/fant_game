@@ -61,22 +61,18 @@ add_library(game_core STATIC
     src/game_core/types.cpp
     src/game_core/math_3d.cpp
     src/game_core/input_frame.cpp
-    src/game_core/render_command.cpp
     src/game_core/render_scene_3d.cpp
     src/game_core/arena_physics_3d.cpp
     src/game_core/orbit_camera_3d.cpp
-    src/game_core/simulation.cpp
     src/game_core/simulation_3d.cpp
 )
 target_include_directories(game_core PUBLIC src/game_core)
 target_link_libraries(game_core PRIVATE game_core_strict_options)
 
 add_library(platform_sdl3 STATIC
-    src/platform_sdl3/sdl_context.cpp
     src/platform_sdl3/gpu_context.cpp
     src/platform_sdl3/frame_clock.cpp
     src/platform_sdl3/input_mapper.cpp
-    src/platform_sdl3/renderer.cpp
     src/platform_sdl3/shader_loader.cpp
     src/platform_sdl3/graybox_meshes.cpp
     src/platform_sdl3/renderer_3d.cpp
@@ -114,10 +110,6 @@ if(BUILD_TESTING)
     target_link_libraries(test_input_frame PRIVATE game_core game_core_strict_options)
     add_test(NAME test_input_frame COMMAND test_input_frame)
 
-    add_executable(test_render_command_buffer tests/test_render_command_buffer.cpp)
-    target_link_libraries(test_render_command_buffer PRIVATE game_core game_core_strict_options)
-    add_test(NAME test_render_command_buffer COMMAND test_render_command_buffer)
-
     add_executable(test_render_scene_3d tests/test_render_scene_3d.cpp)
     target_link_libraries(test_render_scene_3d PRIVATE game_core game_core_strict_options)
     add_test(NAME test_render_scene_3d COMMAND test_render_scene_3d)
@@ -130,20 +122,9 @@ if(BUILD_TESTING)
     target_link_libraries(test_orbit_camera_3d PRIVATE game_core game_core_strict_options)
     add_test(NAME test_orbit_camera_3d COMMAND test_orbit_camera_3d)
 
-    add_executable(test_simulation tests/test_simulation.cpp)
-    target_link_libraries(test_simulation PRIVATE game_core game_core_strict_options)
-    add_test(NAME test_simulation COMMAND test_simulation)
-
     add_executable(test_simulation_3d tests/test_simulation_3d.cpp)
     target_link_libraries(test_simulation_3d PRIVATE game_core game_core_strict_options)
     add_test(NAME test_simulation_3d COMMAND test_simulation_3d)
-
-    add_executable(test_sdl_context tests/test_sdl_context.cpp)
-    target_compile_options(test_sdl_context PRIVATE -Wall -Wextra -Wpedantic -Werror)
-    target_link_libraries(test_sdl_context PRIVATE platform_sdl3)
-    fant_copy_runtime_dlls(test_sdl_context)
-    add_test(NAME test_sdl_context COMMAND test_sdl_context)
-    set_tests_properties(test_sdl_context PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
     add_executable(test_gpu_context tests/test_gpu_context.cpp)
     target_compile_options(test_gpu_context PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -164,13 +145,6 @@ if(BUILD_TESTING)
     fant_copy_runtime_dlls(test_input_mapper)
     add_test(NAME test_input_mapper COMMAND test_input_mapper)
     set_tests_properties(test_input_mapper PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
-
-    add_executable(test_sdl_renderer tests/test_sdl_renderer.cpp)
-    target_compile_options(test_sdl_renderer PRIVATE -Wall -Wextra -Wpedantic -Werror)
-    target_link_libraries(test_sdl_renderer PRIVATE platform_sdl3)
-    fant_copy_runtime_dlls(test_sdl_renderer)
-    add_test(NAME test_sdl_renderer COMMAND test_sdl_renderer)
-    set_tests_properties(test_sdl_renderer PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
     add_executable(test_shader_loader tests/test_shader_loader.cpp)
     target_compile_options(test_shader_loader PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -193,9 +167,8 @@ if(BUILD_TESTING)
 
     add_test(
         NAME game_client_headless_smoke
-        COMMAND $<TARGET_FILE:game_client> --max-frames 5
+        COMMAND $<TARGET_FILE:game_client> --headless --max-frames 5
     )
-    set_tests_properties(game_client_headless_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
     add_test(
         NAME game_client_invalid_args
