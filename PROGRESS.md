@@ -204,3 +204,16 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::validate_movement_config(const MovementConfig&) noexcept`
   * `game_core::step_player_movement_3d(Player3DState&, const InputFrame&, float, const ArenaGeometry3D&, const MovementConfig&) noexcept`
   * `test_arena_physics_3d` CTest target
+
+
+### Issue #27 — Implement Classic Hybrid MMO orbit camera with zoom and raycast spring-arm occlusion
+* **Date:** 2026-12-25
+* **Changes:**
+  * Added `src/game_core/orbit_camera_3d.hpp` and `src/game_core/orbit_camera_3d.cpp` in `namespace game_core` implementing centralized `CameraConfig`, persistent `OrbitCameraState`, `validate_camera_config`, and `update_orbit_camera_3d`.
+  * Implemented Classic Hybrid MMO mouse-orbit gating (only rotates yaw/pitch while LMB or RMB is held), yaw wrapping to `[-kPi, kPi]`, pitch clamping (`[-1.22, +1.22]` rad), scroll-wheel zoom (`[3.0, 16.0]` m), deterministic ray-vs-AABB pillar pull-in with `collision_margin_meters`, floor-clearance plane clamping (`min_eye_height_above_ground`), and live viewport aspect-ratio output into `CameraState3D`.
+  * Added `src/game_core/orbit_camera_3d.cpp` to `game_core` and registered `test_orbit_camera_3d` (`tests/test_orbit_camera_3d.cpp`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::CameraConfig`, `game_core::OrbitCameraState`
+  * `game_core::validate_camera_config(const CameraConfig&) noexcept`
+  * `game_core::update_orbit_camera_3d(OrbitCameraState&, const InputFrame&, const Vec3f&, const ArenaGeometry3D&, const CameraConfig&, CameraState3D&) noexcept`
+  * `test_orbit_camera_3d` CTest target
