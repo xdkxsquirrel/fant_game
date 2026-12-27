@@ -1,5 +1,7 @@
 #include "simulation_3d.hpp"
 
+#include "combat_visuals_3d.hpp"
+
 #include <cstddef>
 #include <iterator>
 
@@ -25,40 +27,11 @@ constexpr float kFacingRayLengthMeters{1.5F};
 // Muted cool slate (62, 72, 86, 255) grounds the arena floor without competing with obstacles.
 constexpr ColorRgba kGroundColor{62U, 72U, 86U, 255U};
 
-// Emerald green (80, 204, 128, 255) denotes standard grounded idle/running player state.
-constexpr ColorRgba kPlayerGroundedColor{80U, 204U, 128U, 255U};
-
-// Golden amber (245, 196, 64, 255) highlights active Shift sprinting state.
-constexpr ColorRgba kPlayerSprintColor{245U, 196U, 64U, 255U};
-
-// Bright sky cyan (92, 200, 245, 255) distinguishes airborne jump/falling state visually.
-constexpr ColorRgba kPlayerAirborneColor{92U, 200U, 245U, 255U};
-
 // Soft steel-blue (150, 168, 196, 255) outlines the 60 m x 60 m arena perimeter clearly.
 constexpr ColorRgba kPerimeterLineColor{150U, 168U, 196U, 255U};
 
 // Bright yellow (255, 232, 72, 255) highlights the player's forward facing direction ray.
 constexpr ColorRgba kFacingRayColor{255U, 232U, 72U, 255U};
-
-/**
- * @brief Selects the visual tint color for the player proxy based on airborne and sprint state.
- *
- * @param player Read-only 3D player state.
- * @return Cyan when airborne, amber when sprinting on ground, or emerald when grounded/running.
- */
-[[nodiscard]] ColorRgba select_player_color(const Player3DState& player) noexcept {
-    // Highlight airborne state first so mid-air jump arcs read distinctly even if Shift is held.
-    if (!player.grounded) {
-        return kPlayerAirborneColor;
-    }
-
-    // Highlight Shift sprinting while grounded with golden amber.
-    if (player.sprinting) {
-        return kPlayerSprintColor;
-    }
-
-    return kPlayerGroundedColor;
-}
 
 /**
  * @brief Emits ground plane, static arena blocks, and player character proxy into out_scene.
@@ -114,7 +87,7 @@ constexpr ColorRgba kFacingRayColor{255U, 232U, 72U, 255U};
         world.movement_config.player_half_width * kDoubleFactor,
         world.movement_config.player_height,
         world.movement_config.player_half_width * kDoubleFactor};
-    player_cmd.color = select_player_color(world.player);
+    player_cmd.color = select_player_combat_color(world.player, world.player_combat);
     return out_scene.push_mesh(player_cmd);
 }
 
@@ -163,28 +136,80 @@ constexpr ColorRgba kFacingRayColor{255U, 232U, 72U, 255U};
     return ErrorCode::Ok;
 }
 
+/**
+ * @brief Emits the complete frame RenderScene3D (camera, light, arena, combat meshes, and lines).
+ *
+ * @param world Read-only 3D simulation state to visualize.
+ * @param camera_state Resolved frame CameraState3D.
+ * @param crosshair_cam_active True when near-plane crosshair reticle should be emitted.
+ * @param out_scene Destination RenderScene3D buffer.
+ * @return ErrorCode::Ok on success, or the first ErrorCode returned by any emitter.
+ */
+[[nodiscard]] ErrorCode emit_world_scene_3d(
+    const WorldState3D& world,
+    const CameraState3D& camera_state,
+    const bool crosshair_cam_active,
+    RenderScene3D& out_scene) noexcept {
+    out_scene.set_camera(camera_state);
+    out_scene.set_light(DirectionalLight3D{});
+
+    // Emit arena floor, static obstacles, and player proxy, followed by combat meshes.
+    const ErrorCode arena_status{emit_arena_and_player_meshes(world, out_scene)};
+    if (arena_status != ErrorCode::Ok) {
+        return arena_status;
+    }
+    const ErrorCode combat_mesh_status{emit_combat_meshes(
+        world.player,
+        world.player_combat,
+        world.enemies,
+        world.projectiles,
+        world.movement_config,
+        world.camera.yaw_radians,
+        out_scene)};
+    if (combat_mesh_status != ErrorCode::Ok) {
+        return combat_mesh_status;
+    }
+
+    // Emit arena perimeter + facing ray, followed by combat arcs, telegraphs, and crosshair.
+    const ErrorCode base_lines_status{emit_debug_lines(world, out_scene)};
+    if (base_lines_status != ErrorCode::Ok) {
+        return base_lines_status;
+    }
+    return emit_combat_debug_lines(
+        world.player,
+        world.player_combat,
+        world.enemies,
+        camera_state,
+        crosshair_cam_active,
+        out_scene);
+}
+
 }  // namespace
 
 /**
- * @brief Validates tuning configs, builds the default 3D graybox arena, and spawns the player.
+ * @brief Validates tuning configs, builds the default 3D graybox arena and enemies, and spawns player.
  *
  * @param world WorldState3D instance initialized in place.
- * @return ErrorCode::Ok if movement_config and camera_config are valid;
+ * @return ErrorCode::Ok if movement_config, camera_config, and enemy_ai_config are valid;
  *         ErrorCode::InvalidArgument otherwise.
  */
 ErrorCode init_world_3d(WorldState3D& world) noexcept {
-    // Reject invalid movement or camera tuning configs before mutating world state.
+    // Reject invalid movement, camera, or enemy AI tuning configs before mutating world state.
     if ((validate_movement_config(world.movement_config) != ErrorCode::Ok) ||
-        (validate_camera_config(world.camera_config) != ErrorCode::Ok)) {
+        (validate_camera_config(world.camera_config) != ErrorCode::Ok) ||
+        (validate_enemy_ai_config(world.enemy_ai_config) != ErrorCode::Ok)) {
         return ErrorCode::InvalidArgument;
     }
 
-    // Build default 60 m x 60 m graybox arena and spawn player grounded at origin facing -Z.
+    // Build default 60 m x 60 m graybox arena, default enemies, and clear combat state.
     world.arena = build_default_graybox_arena();
     world.player = Player3DState{};
     world.player.position = Vec3f{0.0F, world.arena.ground_y, 0.0F};
     world.player.facing_yaw_radians = 0.0F;
     world.player.grounded = true;
+    world.player_combat = PlayerCombatState{};
+    world.enemies = build_default_combat_enemies();
+    world.projectiles = ProjectilePool{};
 
     // Initialize orbit camera behind player at default zoom distance and gentle downward pitch.
     world.camera = OrbitCameraState{};
@@ -201,7 +226,7 @@ ErrorCode init_world_3d(WorldState3D& world) noexcept {
 }
 
 /**
- * @brief Advances the 3D sandbox simulation by one validated tick and emits a RenderScene3D.
+ * @brief Advances the 3D combat sandbox simulation by one validated tick and emits a RenderScene3D.
  *
  * @param world Mutable 3D simulation state advanced by one fixed timestep.
  * @param input Validated platform-agnostic input snapshot for this tick.
@@ -221,18 +246,60 @@ ErrorCode tick_3d(
         return ErrorCode::InvalidArgument;
     }
 
-    // Step 1: Integrate 3D camera-relative movement, sprint, jump physics, and AABB collisions.
+    // Step 1: Step player skill-shot combat to compute movement overrides and resolve melee/bolts.
+    MovementModifier movement_modifier{};
+    const ErrorCode combat_status{step_player_combat(
+        world.player_combat,
+        world.player,
+        input,
+        world.camera,
+        world.camera_config,
+        world.arena,
+        world.movement_config,
+        world.enemies,
+        world.projectiles,
+        movement_modifier)};
+    if (combat_status != ErrorCode::Ok) {
+        return combat_status;
+    }
+
+    // Step 2: Integrate 3D movement, moving-cast speed scaling, dodge dash, and AABB collisions.
     const ErrorCode move_status{step_player_movement_3d(
         world.player,
         input,
         world.camera.yaw_radians,
         world.arena,
-        world.movement_config)};
+        world.movement_config,
+        movement_modifier)};
     if (move_status != ErrorCode::Ok) {
         return move_status;
     }
 
-    // Step 2: Step Classic Hybrid MMO orbit camera and spring-arm occlusion around updated feet.
+    // Step 3: Step linear skill-shot projectiles and enemy AI against updated player bounds.
+    const Aabb3D player_aabb{compute_player_aabb(world.player.position, world.movement_config)};
+    const ErrorCode proj_status{step_projectiles(
+        world.projectiles,
+        input.dt_seconds,
+        world.arena,
+        world.enemies,
+        player_aabb,
+        world.player_combat.health)};
+    if (proj_status != ErrorCode::Ok) {
+        return proj_status;
+    }
+    const ErrorCode ai_status{step_enemies_ai(
+        world.enemies,
+        input.dt_seconds,
+        world.player.position,
+        player_aabb,
+        world.player_combat.health,
+        world.arena,
+        world.enemy_ai_config)};
+    if (ai_status != ErrorCode::Ok) {
+        return ai_status;
+    }
+
+    // Step 4: Step Hybrid MMO / Crosshair orbit camera and spring-arm occlusion around updated feet.
     CameraState3D camera_state{};
     const ErrorCode cam_status{update_orbit_camera_3d(
         world.camera,
@@ -245,17 +312,9 @@ ErrorCode tick_3d(
         return cam_status;
     }
 
-    // Step 3: Commit tick increment and populate RenderScene3D camera, lighting, meshes, and lines.
+    // Step 5: Commit tick increment and emit complete 3D RenderScene3D output.
     ++world.tick_count;
-    out_scene.set_camera(camera_state);
-    out_scene.set_light(DirectionalLight3D{});
-
-    const ErrorCode mesh_status{emit_arena_and_player_meshes(world, out_scene)};
-    if (mesh_status != ErrorCode::Ok) {
-        return mesh_status;
-    }
-
-    return emit_debug_lines(world, out_scene);
+    return emit_world_scene_3d(world, camera_state, input.crosshair_cam_active, out_scene);
 }
 
 }  // namespace game_core

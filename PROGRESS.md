@@ -374,3 +374,12 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::emit_combat_meshes(...) noexcept`
   * `game_core::emit_combat_debug_lines(...) noexcept`
   * `test_combat_visuals_3d` CTest target
+
+### Issue #53 — Wire skill-shot combat simulation and 3D combat visuals into `WorldState3D` (`simulation_3d`)
+* **Date:** 2026-12-26
+* **Changes:**
+  * Extended `game_core::WorldState3D` in `src/game_core/simulation_3d.hpp` with `enemy_ai_config`, `player_combat`, `enemies`, and `projectiles` while preserving trivial copyability and zero heap allocation.
+  * Updated `init_world_3d` and `tick_3d` in `src/game_core/simulation_3d.cpp` to validate `EnemyAiConfig`, spawn default combat enemies (`TrainingDummy` + `TelegraphStriker`), execute the complete deterministic combat loop (`step_player_combat` -> `step_player_movement_3d(..., movement_modifier)` -> `step_projectiles` -> `step_enemies_ai` -> `update_orbit_camera_3d`), and emit all arena and 3D world-space combat meshes/debug lines via `select_player_combat_color`, `emit_combat_meshes`, and `emit_combat_debug_lines`.
+  * Expanded `tests/test_simulation_3d.cpp` verifying `EnemyAiConfig` rejection, crosshair reticle & orbit, integrated `QuickSlash`/`ChargedThrust`/`RangedBolt` (including pillar blocking)/`DodgeDash` vs. `TelegraphStriker`, and bit-identical multi-tick combat replay.
+* **Public Interfaces / CMake Targets Available:**
+  * Extended `game_core::WorldState3D`, `init_world_3d`, and `tick_3d` integrating full Milestone 3 combat simulation and visuals
