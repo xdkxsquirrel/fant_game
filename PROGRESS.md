@@ -311,3 +311,16 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::MovementModifier`
   * `game_core::validate_movement_modifier(const MovementModifier&) noexcept`
   * `game_core::step_player_movement_3d(..., const MovementModifier&) noexcept`
+
+### Issue #48 — Add MISRA C++17 skill-shot geometry helpers and `SkillDefinition` catalog (`combat_skills`)
+* **Date:** 2026-12-26
+* **Changes:**
+  * Added `src/game_core/combat_skills.hpp` and `src/game_core/combat_skills.cpp` in `namespace game_core` defining `SkillId`, `SkillShape`, `CastPhase`, trivially copyable `SkillDefinition`, `get_skill_definition` (starter 4-skill catalog: `QuickSlash` `1.0x`, `ChargedThrust` `0.45x` hold-to-charge, `RangedBolt` `0.75x` moving cast, `DodgeDash` i-frame burst), `validate_skill_definition`, and `skill_id_from_slot`.
+  * Implemented exact zero-auto-target geometric skill-shot tests: `sphere_intersects_aabb`, `melee_arc_hits_aabb` (XZ circular sector + bisector/boundary rays + Y slab), and `melee_box_hits_aabb` (exact 2D SAT across world X/Z and thrust forward/right axes + Y slab).
+  * Registered `src/game_core/combat_skills.cpp` in `game_core` and added `test_combat_skills` (`tests/test_combat_skills.cpp`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kMaxSkillMoveSpeedMultiplier` (`2.0F`)
+  * `game_core::SkillId`, `SkillShape`, `CastPhase`, `SkillDefinition`
+  * `game_core::get_skill_definition`, `validate_skill_definition`, `skill_id_from_slot`
+  * `game_core::sphere_intersects_aabb`, `melee_arc_hits_aabb`, `melee_box_hits_aabb`
+  * `test_combat_skills` CTest target
