@@ -57,7 +57,7 @@ struct MeshGeometry3D {
  * Dispatches exhaustively over MeshId without a default branch so newly added mesh types trigger
  * compile-time diagnostics.
  *
- * @param mesh_id Procedural mesh identifier (Box, CharacterProxy, or GroundGrid).
+ * @param mesh_id Procedural mesh identifier (Box, CharacterProxy, GroundGrid, or Sphere).
  * @return Populated MeshGeometry3D with outward unit normals and valid CCW triangle indices.
  */
 [[nodiscard]] MeshGeometry3D build_mesh_geometry(game_core::MeshId mesh_id);

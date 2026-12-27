@@ -81,7 +81,7 @@ static_assert(sizeof(LitFragmentUniforms) == 48U, "LitFragmentUniforms must be 4
 static_assert(sizeof(LineVertexUniforms) == 64U, "LineVertexUniforms must be 64 bytes");
 
 /**
- * @brief Maps a game_core::MeshId enumerator exhaustively to its internal GPU slot index [0, 2].
+ * @brief Maps a game_core::MeshId enumerator exhaustively to its internal GPU slot index [0, 3].
  *
  * @param mesh_id Procedural mesh identifier.
  * @return Zero-based array slot index.
@@ -95,6 +95,8 @@ static_assert(sizeof(LineVertexUniforms) == 64U, "LineVertexUniforms must be 64 
             return 1U;
         case game_core::MeshId::GroundGrid:
             return 2U;
+        case game_core::MeshId::Sphere:
+            return 3U;
     }
     return 0U;
 }
@@ -505,7 +507,8 @@ std::optional<Renderer3D> Renderer3D::create(const GpuContext& context) noexcept
         constexpr std::array<game_core::MeshId, kMeshSlotCount> kAllMeshes{
             game_core::MeshId::Box,
             game_core::MeshId::CharacterProxy,
-            game_core::MeshId::GroundGrid};
+            game_core::MeshId::GroundGrid,
+            game_core::MeshId::Sphere};
         bool upload_ok{true};
 
         for (const game_core::MeshId mesh_id : kAllMeshes) {

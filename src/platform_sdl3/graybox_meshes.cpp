@@ -15,6 +15,11 @@ constexpr float kUnitHalf{0.5F};
 // 12 radial segments balance clean cylinder readability against tiny vertex count for CharacterProxy.
 constexpr std::uint32_t kCylinderSegments{12U};
 
+// 12 longitude slices and 8 latitude stacks yield a smooth low-poly projectile sphere
+// (86 vertices, 168 CCW triangles) with clean directional shading and zero pole degeneracy.
+constexpr std::uint32_t kSphereSlices{12U};
+constexpr std::uint32_t kSphereStacks{8U};
+
 // 0.42F cylinder radius leaves slight silhouette margin inside the [-0.5, +0.5] unit footprint.
 constexpr float kCharacterBodyRadius{0.42F};
 
@@ -174,6 +179,76 @@ void append_upright_cylinder(MeshGeometry3D& geom, const float radius) {
 }
 
 /**
+ * @brief Appends a smooth indexed CCW UV-sphere centered at origin with outward unit normals.
+ *
+ * Uses single north/south pole vertices plus interior latitude rings so every cap and body
+ * triangle has non-zero area and outward counter-clockwise winding.
+ *
+ * @param geom Target MeshGeometry3D populated in place.
+ * @param radius Sphere radius in local mesh units (0.5F yields a unit-diameter sphere).
+ */
+void append_uv_sphere(MeshGeometry3D& geom, const float radius) {
+    // Emit north pole at +Y with upward unit normal.
+    const auto north_idx{static_cast<std::uint16_t>(geom.vertices.size())};
+    geom.vertices.push_back(LitVertex3D{0.0F, radius, 0.0F, 0.0F, 1.0F, 0.0F});
+
+    // Emit interior latitude rings strictly between the poles so sin(phi) > 0 everywhere.
+    const float stack_step{game_core::kPi / static_cast<float>(kSphereStacks)};
+    const float slice_step{game_core::kTwoPi / static_cast<float>(kSphereSlices)};
+    for (std::uint32_t stack{1U}; stack < kSphereStacks; ++stack) {
+        const float phi{static_cast<float>(stack) * stack_step};
+        const float sin_phi{std::sin(phi)};
+        const float cos_phi{std::cos(phi)};
+        for (std::uint32_t slice{0U}; slice < kSphereSlices; ++slice) {
+            const float theta{static_cast<float>(slice) * slice_step};
+            const float nx{sin_phi * std::cos(theta)};
+            const float ny{cos_phi};
+            const float nz{sin_phi * std::sin(theta)};
+            geom.vertices.push_back(
+                LitVertex3D{radius * nx, radius * ny, radius * nz, nx, ny, nz});
+        }
+    }
+
+    // Emit south pole at -Y with downward unit normal.
+    const auto south_idx{static_cast<std::uint16_t>(geom.vertices.size())};
+    geom.vertices.push_back(LitVertex3D{0.0F, -radius, 0.0F, 0.0F, -1.0F, 0.0F});
+
+    // Helper indexing interior ring vertices with wrap-around across the longitude seam.
+    const auto ring_index{[north_idx](const std::uint32_t ring, const std::uint32_t slice) noexcept {
+        return static_cast<std::uint16_t>(
+            static_cast<std::uint32_t>(north_idx) + 1U + (ring * kSphereSlices) +
+            (slice % kSphereSlices));
+    }};
+
+    // Connect north pole cap, middle latitude quads, and south pole cap with outward CCW winding.
+    const std::uint32_t last_ring{kSphereStacks - 2U};
+    for (std::uint32_t slice{0U}; slice < kSphereSlices; ++slice) {
+        geom.indices.push_back(north_idx);
+        geom.indices.push_back(ring_index(0U, slice + 1U));
+        geom.indices.push_back(ring_index(0U, slice));
+
+        geom.indices.push_back(south_idx);
+        geom.indices.push_back(ring_index(last_ring, slice));
+        geom.indices.push_back(ring_index(last_ring, slice + 1U));
+    }
+
+    for (std::uint32_t ring{0U}; ring < last_ring; ++ring) {
+        for (std::uint32_t slice{0U}; slice < kSphereSlices; ++slice) {
+            const std::uint16_t tl{ring_index(ring, slice)};
+            const std::uint16_t tr{ring_index(ring, slice + 1U)};
+            const std::uint16_t bl{ring_index(ring + 1U, slice)};
+            const std::uint16_t br{ring_index(ring + 1U, slice + 1U)};
+            geom.indices.push_back(tl);
+            geom.indices.push_back(tr);
+            geom.indices.push_back(br);
+            geom.indices.push_back(tl);
+            geom.indices.push_back(br);
+            geom.indices.push_back(bl);
+        }
+    }
+}
+
+/**
  * @brief Selects RGBA grid line color according to whether index is origin, major, or minor.
  *
  * @param line_index Signed grid step index relative to world origin.
@@ -205,7 +280,7 @@ void append_upright_cylinder(MeshGeometry3D& geom, const float radius) {
 /**
  * @brief Procedurally builds indexed CCW 3D geometry for any game_core::MeshId enumerator.
  *
- * @param mesh_id Procedural mesh identifier (Box, CharacterProxy, or GroundGrid).
+ * @param mesh_id Procedural mesh identifier (Box, CharacterProxy, GroundGrid, or Sphere).
  * @return Populated MeshGeometry3D with outward unit normals and valid CCW triangle indices.
  */
 MeshGeometry3D build_mesh_geometry(const game_core::MeshId mesh_id) {
@@ -236,6 +311,11 @@ MeshGeometry3D build_mesh_geometry(const game_core::MeshId mesh_id) {
                 game_core::Vec3f{kUnitHalf, 0.0F, -kUnitHalf},
                 game_core::Vec3f{-kUnitHalf, 0.0F, -kUnitHalf},
                 game_core::Vec3f{0.0F, 1.0F, 0.0F});
+            break;
+
+        case game_core::MeshId::Sphere:
+            // Unit-diameter UV sphere (radius 0.5) inscribed in [-0.5, +0.5]^3.
+            append_uv_sphere(geom, kUnitHalf);
             break;
     }
 

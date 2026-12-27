@@ -288,3 +288,14 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * Extended `game_core::InputFrame` (`skill_held`, `skill_pressed`, `crosshair_cam_active`)
   * Extended `platform_sdl3::InputPollState` (`prev_skill_held`, `prev_crosshair_toggle_held`, `crosshair_cam_active`)
   * `platform_sdl3::update_skill_and_camera_edges(InputPollState&, bool, game_core::InputFrame&) noexcept`
+
+### Issue #46 — Add procedural `MeshId::Sphere` mesh to `RenderScene3D`, `graybox_meshes`, and `Renderer3D`
+* **Date:** 2026-12-26
+* **Changes:**
+  * Added `MeshId::Sphere = 3U` (`radius = 0.5F`, unit diameter inscribed in `[-0.5, 0.5]^3`) to `src/game_core/render_scene_3d.hpp`.
+  * Implemented indexed CCW UV-sphere generation (`12` longitude slices x `8` latitude stacks, 86 vertices, 168 non-degenerate outward-wound triangles) in `src/platform_sdl3/graybox_meshes.{hpp,cpp}` under an exhaustive `switch (mesh_id)`.
+  * Expanded `Renderer3D::kMeshSlotCount` to `4U`, added `MeshId::Sphere` to `mesh_slot_index` and static GPU buffer staging in `src/platform_sdl3/renderer_3d.{hpp,cpp}`.
+  * Expanded `tests/test_graybox_meshes.cpp`, `tests/test_renderer_3d.cpp`, and `tests/test_render_scene_3d.cpp` verifying sphere radius/bounds, unit outward normals, outward CCW triangle cross-products, and headless `Renderer3D` submission; also verified live 5-frame D3D12 `SDL_GPU` upload.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::MeshId::Sphere` (`3U`)
+  * `platform_sdl3::build_mesh_geometry(game_core::MeshId::Sphere)` and static GPU upload in `platform_sdl3::Renderer3D`
