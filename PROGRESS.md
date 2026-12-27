@@ -350,3 +350,15 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::compute_ranged_aim_direction(...) noexcept`
   * `game_core::step_player_combat(...) noexcept`
   * `test_player_combat` CTest target
+
+### Issue #51 — Implement deterministic Enemy AI state machine (`TrainingDummy` and `TelegraphStriker`) (`enemy_ai`)
+* **Date:** 2026-12-26
+* **Changes:**
+  * Added `src/game_core/enemy_ai.hpp` and `src/game_core/enemy_ai.cpp` in `namespace game_core` implementing trivially copyable `EnemyAiConfig`, `validate_enemy_ai_config`, and `step_enemies_ai` dispatching exhaustively over `EnemyArchetype` and `EnemyAiState`.
+  * Implemented `TrainingDummy` (stationary home anchor, `4.0 s` idle regeneration, `3.0 s` defeat respawn) and `TelegraphStriker` (`Idle -> Chase` with separated X/Z obstacle-sliding sweeps and home leash -> stationary non-tracking `Telegraph` lock -> single-impact `Attack` honoring player i-frames -> `Recover` -> `Dead/Respawn`).
+  * Registered `src/game_core/enemy_ai.cpp` in `game_core` and added `test_enemy_ai` (`tests/test_enemy_ai.cpp`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::EnemyAiConfig`
+  * `game_core::validate_enemy_ai_config(const EnemyAiConfig&) noexcept`
+  * `game_core::step_enemies_ai(...) noexcept`
+  * `test_enemy_ai` CTest target
