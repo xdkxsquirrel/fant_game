@@ -10,6 +10,10 @@
 
 namespace game_core {
 
+// 2.0F upper bound caps combat movement speed multipliers (normal 1.0x, cast slows < 1.0x,
+// minor haste effects up to 2.0x) while preventing pathological runaway velocities.
+inline constexpr float kMaxMovementSpeedMultiplier{2.0F};
+
 /**
  * @brief Centralized tuning parameters for 3D character movement, sprinting, jumping, and size.
  *
@@ -80,6 +84,22 @@ struct Player3DState {
 };
 
 /**
+ * @brief Per-tick combat movement overrides applied during casts, charges, and dodge dashes.
+ *
+ * Keeps combat skill tuning decoupled from physics sweeps while supporting moving-cast speed
+ * scaling, camera-forward facing alignment, and collision-safe dash velocity overrides.
+ */
+struct MovementModifier {
+    // 1.0F preserves unmodified run speed during idle movement or full-mobility skills.
+    float speed_multiplier{1.0F};
+    bool allow_sprint{true};                  ///< False suppresses Shift sprinting (e.g., while charging).
+    bool lock_facing_to_camera{false};        ///< True smoothly rotates facing toward camera yaw.
+    bool snap_facing_to_camera{false};        ///< True immediately aligns facing to camera yaw this tick.
+    bool dash_override_active{false};         ///< True drives XZ velocity directly from dash_velocity_xz.
+    Vec3f dash_velocity_xz{0.0F, 0.0F, 0.0F}; ///< World-space horizontal dash velocity in m/s.
+};
+
+/**
  * @brief Builds the deterministic modular 60 m x 60 m graybox test arena.
  *
  * Keeps the origin spawn area clear and populates stepped jump platforms (0.8 m, 1.6 m, 2.4 m),
@@ -111,11 +131,18 @@ struct Player3DState {
 [[nodiscard]] ErrorCode validate_movement_config(const MovementConfig& config) noexcept;
 
 /**
+ * @brief Validates that all fields in MovementModifier are finite and within allowed bounds.
+ *
+ * @param modifier Per-tick combat movement modifier to validate.
+ * @return ErrorCode::Ok if speed_multiplier is finite in [0.0F, kMaxMovementSpeedMultiplier]
+ *         and dash_velocity_xz components are finite; ErrorCode::InvalidArgument otherwise.
+ */
+[[nodiscard]] ErrorCode validate_movement_modifier(const MovementModifier& modifier) noexcept;
+
+/**
  * @brief Advances player 3D movement, facing, sprint, jump physics, and AABB collisions by one tick.
  *
- * Implements FFXIV-Legacy camera-relative WASD (plus LMB+RMB forward run), RMB facing lock,
- * Shift sprinting, coyote time, jump buffering, light air steering, horizontal wall-sliding,
- * top-surface platform landing, underside ceiling stops, and outer arena boundary clamping.
+ * Delegates to the 6-argument overload using default unmodified MovementModifier{}.
  *
  * @param player Mutable player kinematic state updated in place.
  * @param input Validated fixed-size player input snapshot for this tick.
@@ -130,6 +157,30 @@ struct Player3DState {
     float camera_yaw_radians,
     const ArenaGeometry3D& arena,
     const MovementConfig& config) noexcept;
+
+/**
+ * @brief Advances player 3D movement, facing, sprint, jump physics, and collisions with combat overrides.
+ *
+ * Implements FFXIV-Legacy camera-relative WASD (plus LMB+RMB forward run), RMB/crosshair/combat
+ * facing alignment, per-skill speed scaling, sprint gating, collision-safe dash velocity overrides,
+ * coyote time, jump buffering, light air steering, horizontal wall-sliding, top-surface landing,
+ * underside ceiling stops, and outer arena boundary clamping.
+ *
+ * @param player Mutable player kinematic state updated in place.
+ * @param input Validated fixed-size player input snapshot for this tick.
+ * @param camera_yaw_radians Active camera horizontal yaw in radians (0.0F looks toward -Z).
+ * @param arena Read-only static arena bounds and obstacle AABBs.
+ * @param config Read-only movement and jump tuning parameters.
+ * @param modifier Read-only per-tick combat speed, facing, sprint, and dash overrides.
+ * @return ErrorCode::Ok on success, or ErrorCode::InvalidArgument on invalid arguments/state.
+ */
+[[nodiscard]] ErrorCode step_player_movement_3d(
+    Player3DState& player,
+    const InputFrame& input,
+    float camera_yaw_radians,
+    const ArenaGeometry3D& arena,
+    const MovementConfig& config,
+    const MovementModifier& modifier) noexcept;
 
 }  // namespace game_core
 

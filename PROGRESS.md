@@ -299,3 +299,15 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
 * **Public Interfaces / CMake Targets Available:**
   * `game_core::MeshId::Sphere` (`3U`)
   * `platform_sdl3::build_mesh_geometry(game_core::MeshId::Sphere)` and static GPU upload in `platform_sdl3::Renderer3D`
+
+### Issue #47 — Add combat `MovementModifier` (cast speed scaling, facing lock, dash override) to `arena_physics_3d`
+* **Date:** 2026-12-26
+* **Changes:**
+  * Added `game_core::kMaxMovementSpeedMultiplier` (`2.0F`), trivially copyable `game_core::MovementModifier`, `validate_movement_modifier`, and the 6-argument `step_player_movement_3d(..., const MovementModifier&)` overload in `src/game_core/arena_physics_3d.{hpp,cpp}` while keeping the 5-argument overload delegating with default `MovementModifier{}`.
+  * Implemented moving-cast run-speed scaling (`speed_multiplier`), sprint gating (`allow_sprint`), smooth camera-forward facing alignment (`lock_facing_to_camera` and `InputFrame::crosshair_cam_active`), instant launch facing alignment (`snap_facing_to_camera`), and collision-safe horizontal dash override (`dash_override_active` + `dash_velocity_xz` swept cleanly against arena blocks and outer perimeter).
+  * Expanded `tests/test_arena_physics_3d.cpp` covering trivial copyability, modifier validation guards, `0.45x` / `0.0x` cast slows, sprint suppression, crosshair/combat facing locks, 1-tick facing snap, and wall-clamped dashes.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kMaxMovementSpeedMultiplier` (`2.0F`)
+  * `game_core::MovementModifier`
+  * `game_core::validate_movement_modifier(const MovementModifier&) noexcept`
+  * `game_core::step_player_movement_3d(..., const MovementModifier&) noexcept`
