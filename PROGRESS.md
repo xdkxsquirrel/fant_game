@@ -337,3 +337,16 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::HealthState`, `EnemyEntity`, `CombatEntityPool`, `Projectile3D`, `ProjectilePool`
   * `game_core::apply_damage`, `tick_health_timers`, `compute_enemy_aabb`, `build_default_combat_enemies`, `spawn_projectile`, `step_projectiles`
   * `test_combat_entities` CTest target
+
+### Issue #50 — Implement player skill-shot combat state machine (`player_combat`)
+* **Date:** 2026-12-26
+* **Changes:**
+  * Added `src/game_core/player_combat.hpp` and `src/game_core/player_combat.cpp` in `namespace game_core` implementing `kPlayerRespawnDelaySeconds` (`2.5F`), trivially copyable `ActiveSkillVisual` and `PlayerCombatState`, `compute_ranged_aim_direction` (horizontal Hybrid MMO vs. camera-center raycast Crosshair mode), and `step_player_combat`.
+  * Implemented all four zero-auto-target starter skills (`QuickSlash` full-speed arc with single-hit-per-swing guard, `ChargedThrust` `0.45x` hold-to-charge corridor with early vs. full charge scaling, `RangedBolt` `0.75x` moving-cast linear bolt launcher, and `DodgeDash` cast-canceling directional burst with i-frames) plus `2.5 s` player defeat/respawn handling.
+  * Registered `src/game_core/player_combat.cpp` in `game_core` and added `test_player_combat` (`tests/test_player_combat.cpp`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kPlayerRespawnDelaySeconds` (`2.5F`)
+  * `game_core::ActiveSkillVisual`, `PlayerCombatState`
+  * `game_core::compute_ranged_aim_direction(...) noexcept`
+  * `game_core::step_player_combat(...) noexcept`
+  * `test_player_combat` CTest target
