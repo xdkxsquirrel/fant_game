@@ -362,3 +362,15 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::validate_enemy_ai_config(const EnemyAiConfig&) noexcept`
   * `game_core::step_enemies_ai(...) noexcept`
   * `test_enemy_ai` CTest target
+
+### Issue #52 — Implement 3D world-space combat visual emitters (`combat_visuals_3d`)
+* **Date:** 2026-12-26
+* **Changes:**
+  * Added `src/game_core/combat_visuals_3d.hpp` and `src/game_core/combat_visuals_3d.cpp` in `namespace game_core` implementing `select_player_combat_color` (strict priority across dead, hit-flash, Dodge i-frames, casting/active, airborne, sprint, and grounded states), `emit_combat_meshes` (living enemy `CharacterProxy` + hit-flash, `MeshId::Sphere` projectiles, camera-facing 3D overhead HP bars, and player cast/charge progress bar with ready tint shift), and `emit_combat_debug_lines` (`QuickSlash` 12-line fan arc, `ChargedThrust` active & live-charging 12-line oriented corridor wireframe, `TelegraphStriker` 16-segment outer/expanding-inner warning & blast rings, and 4-line near-plane crosshair reticle).
+  * Registered `src/game_core/combat_visuals_3d.cpp` in `game_core` and added `test_combat_visuals_3d` (`tests/test_combat_visuals_3d.cpp`) in `CMakeLists.txt` covering tint priority, exact mesh/line counts, and `BufferFull` overflow propagation.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kSlashArcSegmentCount`, `kThrustCorridorLineCount`, `kTelegraphRingSegmentCount`, `kCrosshairLineCount`
+  * `game_core::select_player_combat_color(...) noexcept`
+  * `game_core::emit_combat_meshes(...) noexcept`
+  * `game_core::emit_combat_debug_lines(...) noexcept`
+  * `test_combat_visuals_3d` CTest target
