@@ -126,31 +126,42 @@ void append_block(ArenaGeometry3D& arena, const StaticBlock3D& block) noexcept {
 }
 
 /**
- * @brief Updates horizontal player velocity with ground acceleration or airborne steering.
+ * @brief Updates horizontal player velocity with combat overrides, ground accel, or air steering.
  *
  * @param player Mutable player state whose X/Z velocity and sprinting flag are updated.
  * @param intent Camera-relative horizontal movement direction and active flag.
  * @param sprint_held Whether Shift sprint is currently held.
  * @param dt_seconds Validated step duration in seconds.
  * @param config Movement speed and acceleration parameters.
+ * @param modifier Per-tick combat speed scaling, sprint gating, and dash velocity override.
  */
 void integrate_horizontal_velocity(
     Player3DState& player,
     const HorizontalIntent& intent,
     const bool sprint_held,
     const float dt_seconds,
-    const MovementConfig& config) noexcept {
-    // Activate sprinting only when Shift is held together with directional movement intent.
-    player.sprinting = sprint_held && intent.active;
+    const MovementConfig& config,
+    const MovementModifier& modifier) noexcept {
+    // Override horizontal velocity directly during Dodge/Dash while suppressing sprint state.
+    if (modifier.dash_override_active) {
+        player.sprinting = false;
+        player.velocity.x = modifier.dash_velocity_xz.x;
+        player.velocity.z = modifier.dash_velocity_xz.z;
+        return;
+    }
+
+    // Activate sprinting only when allowed by combat state and Shift is held with move intent.
+    player.sprinting = modifier.allow_sprint && sprint_held && intent.active;
 
     // Preserve airborne horizontal momentum when no directional steering keys are held.
     if ((!player.grounded) && (!intent.active)) {
         return;
     }
 
-    // Compute desired XZ velocity based on run/sprint speed and steer within accel * dt budget.
+    // Compute desired XZ velocity scaled by sprint and combat modifier within accel * dt budget.
     const float speed_scale{player.sprinting ? config.sprint_multiplier : 1.0F};
-    const float target_speed{intent.active ? (config.run_speed_mps * speed_scale) : 0.0F};
+    const float target_speed{
+        intent.active ? (config.run_speed_mps * speed_scale * modifier.speed_multiplier) : 0.0F};
     const float target_vx{intent.direction.x * target_speed};
     const float target_vz{intent.direction.z * target_speed};
 
@@ -172,28 +183,38 @@ void integrate_horizontal_velocity(
 }
 
 /**
- * @brief Smoothly rotates player facing yaw toward camera forward (RMB) or movement direction.
+ * @brief Rotates or snaps player facing yaw toward camera forward (RMB/crosshair/combat) or travel.
  *
  * @param player Mutable player state whose facing_yaw_radians is updated.
  * @param intent Camera-relative movement intent for the current tick.
- * @param input Validated player input supplying mouse_right_held and dt_seconds.
+ * @param input Validated player input supplying mouse_right_held, crosshair_cam_active, and dt.
  * @param camera_yaw_radians Active camera horizontal yaw in radians.
  * @param config MovementConfig supplying turn_speed_rad_per_sec.
+ * @param modifier Per-tick combat facing lock and instant-snap overrides.
  */
 void update_facing_yaw(
     Player3DState& player,
     const HorizontalIntent& intent,
     const InputFrame& input,
     const float camera_yaw_radians,
-    const MovementConfig& config) noexcept {
-    // Keep existing facing when idle and RMB steering is not held.
-    if ((!input.mouse_right_held) && (!intent.active)) {
+    const MovementConfig& config,
+    const MovementModifier& modifier) noexcept {
+    // Snap facing immediately to camera forward on skill launch when requested by combat state.
+    if (modifier.snap_facing_to_camera) {
+        player.facing_yaw_radians = wrap_angle_radians(camera_yaw_radians);
         return;
     }
 
-    // Lock facing toward camera forward on RMB; otherwise align toward XZ travel direction.
+    const bool camera_facing_locked{
+        input.mouse_right_held || input.crosshair_cam_active || modifier.lock_facing_to_camera};
+    // Keep existing facing when idle and no camera-facing lock is active.
+    if ((!camera_facing_locked) && (!intent.active)) {
+        return;
+    }
+
+    // Lock facing toward camera forward under RMB/crosshair/combat; otherwise align to travel.
     const float desired_yaw{
-        input.mouse_right_held
+        camera_facing_locked
             ? wrap_angle_radians(camera_yaw_radians)
             : std::atan2(-intent.direction.x, -intent.direction.z)};
 
@@ -471,6 +492,31 @@ ErrorCode validate_movement_config(const MovementConfig& config) noexcept {
 }
 
 /**
+ * @brief Validates that all fields in MovementModifier are finite and within allowed bounds.
+ *
+ * @param modifier Per-tick combat movement modifier to validate.
+ * @return ErrorCode::Ok if speed_multiplier is finite in [0.0F, kMaxMovementSpeedMultiplier]
+ *         and dash_velocity_xz components are finite; ErrorCode::InvalidArgument otherwise.
+ */
+ErrorCode validate_movement_modifier(const MovementModifier& modifier) noexcept {
+    // Reject non-finite multiplier or dash velocity components before stepping kinematics.
+    const bool all_finite{
+        std::isfinite(modifier.speed_multiplier) && std::isfinite(modifier.dash_velocity_xz.x) &&
+        std::isfinite(modifier.dash_velocity_xz.y) && std::isfinite(modifier.dash_velocity_xz.z)};
+    if (!all_finite) {
+        return ErrorCode::InvalidArgument;
+    }
+
+    // Enforce speed_multiplier in [0.0F, kMaxMovementSpeedMultiplier] (0 = rooted, 1 = normal).
+    if ((modifier.speed_multiplier < 0.0F) ||
+        (modifier.speed_multiplier > kMaxMovementSpeedMultiplier)) {
+        return ErrorCode::InvalidArgument;
+    }
+
+    return ErrorCode::Ok;
+}
+
+/**
  * @brief Advances player 3D movement, facing, sprint, jump physics, and AABB collisions by one tick.
  *
  * @param player Mutable player kinematic state updated in place.
@@ -486,9 +532,38 @@ ErrorCode step_player_movement_3d(
     const float camera_yaw_radians,
     const ArenaGeometry3D& arena,
     const MovementConfig& config) noexcept {
-    // Reject invalid input frames, non-finite camera yaw, invalid configs, or corrupt arenas.
+    // Delegate to the 6-argument overload using default unmodified combat movement rules.
+    return step_player_movement_3d(
+        player,
+        input,
+        camera_yaw_radians,
+        arena,
+        config,
+        MovementModifier{});
+}
+
+/**
+ * @brief Advances player 3D movement, facing, sprint, jump physics, and collisions with combat overrides.
+ *
+ * @param player Mutable player kinematic state updated in place.
+ * @param input Validated fixed-size player input snapshot for this tick.
+ * @param camera_yaw_radians Active camera horizontal yaw in radians (0.0F looks toward -Z).
+ * @param arena Read-only static arena bounds and obstacle AABBs.
+ * @param config Read-only movement and jump tuning parameters.
+ * @param modifier Read-only per-tick combat speed, facing, sprint, and dash overrides.
+ * @return ErrorCode::Ok on success, or ErrorCode::InvalidArgument on invalid arguments/state.
+ */
+ErrorCode step_player_movement_3d(
+    Player3DState& player,
+    const InputFrame& input,
+    const float camera_yaw_radians,
+    const ArenaGeometry3D& arena,
+    const MovementConfig& config,
+    const MovementModifier& modifier) noexcept {
+    // Reject invalid inputs, non-finite camera yaw, invalid config/modifier, or corrupt arenas.
     if ((validate_input_frame(input) != ErrorCode::Ok) || (!std::isfinite(camera_yaw_radians)) ||
-        (validate_movement_config(config) != ErrorCode::Ok) || (!is_valid_arena(arena, config))) {
+        (validate_movement_config(config) != ErrorCode::Ok) ||
+        (validate_movement_modifier(modifier) != ErrorCode::Ok) || (!is_valid_arena(arena, config))) {
         return ErrorCode::InvalidArgument;
     }
 
@@ -500,10 +575,16 @@ ErrorCode step_player_movement_3d(
         return ErrorCode::InvalidArgument;
     }
 
-    // Step 1: Resolve FFXIV-Legacy camera-relative intent, horizontal velocity, and facing yaw.
+    // Step 1: Resolve camera-relative intent, horizontal velocity with combat overrides, and facing.
     const HorizontalIntent intent{compute_horizontal_intent(input, camera_yaw_radians)};
-    integrate_horizontal_velocity(player, intent, input.sprint_held, input.dt_seconds, config);
-    update_facing_yaw(player, intent, input, camera_yaw_radians, config);
+    integrate_horizontal_velocity(
+        player,
+        intent,
+        input.sprint_held,
+        input.dt_seconds,
+        config,
+        modifier);
+    update_facing_yaw(player, intent, input, camera_yaw_radians, config, modifier);
 
     // Step 2: Update coyote/jump-buffer windows, apply jump impulse, and integrate gravity.
     update_jump_state(player, input.jump_pressed, input.dt_seconds, config);

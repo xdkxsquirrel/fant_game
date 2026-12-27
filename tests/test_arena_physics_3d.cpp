@@ -5,6 +5,12 @@
 #include <cstdio>
 #include <iterator>
 #include <limits>
+#include <type_traits>
+
+// Compile-time check: MovementModifier must stay trivially copyable for pure value-passing.
+static_assert(
+    std::is_trivially_copyable_v<game_core::MovementModifier>,
+    "MovementModifier must be trivially copyable");
 
 namespace {
 
@@ -376,6 +382,196 @@ constexpr std::size_t kOneSecondTicks{60U};
     return ok;
 }
 
+/**
+ * @brief Verifies MovementModifier validation, cast speed scaling, sprint gating, and root slow.
+ *
+ * @return true if all modifier validation and speed-scaling checks pass; false otherwise.
+ */
+[[nodiscard]] bool test_movement_modifier_validation_and_speed() noexcept {
+    bool ok{true};
+    const game_core::MovementConfig config{};
+    const game_core::ArenaGeometry3D empty_arena{};
+    const float nan_val{std::numeric_limits<float>::quiet_NaN()};
+    const float inf_val{std::numeric_limits<float>::infinity()};
+
+    // Verify validate_movement_modifier accepts [0.0, 2.0] and rejects NaN/Inf/out-of-range fields.
+    game_core::MovementModifier neg_mult{};
+    neg_mult.speed_multiplier = -0.1F;
+    game_core::MovementModifier high_mult{};
+    high_mult.speed_multiplier = 2.1F;
+    game_core::MovementModifier nan_mult{};
+    nan_mult.speed_multiplier = nan_val;
+    game_core::MovementModifier inf_dash{};
+    inf_dash.dash_velocity_xz.x = inf_val;
+    ok = check(
+             game_core::validate_movement_modifier(game_core::MovementModifier{}) ==
+                     game_core::ErrorCode::Ok &&
+                 game_core::validate_movement_modifier(neg_mult) ==
+                     game_core::ErrorCode::InvalidArgument &&
+                 game_core::validate_movement_modifier(high_mult) ==
+                     game_core::ErrorCode::InvalidArgument &&
+                 game_core::validate_movement_modifier(nan_mult) ==
+                     game_core::ErrorCode::InvalidArgument &&
+                 game_core::validate_movement_modifier(inf_dash) ==
+                     game_core::ErrorCode::InvalidArgument,
+             "validate_movement_modifier accepts defaults and rejects invalid speeds/dash") &&
+         ok;
+
+    // Heavy charge slow (0.45x) with allow_sprint = false caps speed and suppresses Shift sprint.
+    // 0.45F matches ChargedThrust's moving-charge speed scale.
+    constexpr float kHeavyChargeSlow{0.45F};
+    game_core::Player3DState charger{};
+    game_core::InputFrame sprint_forward{};
+    sprint_forward.move_up = true;
+    sprint_forward.sprint_held = true;
+    game_core::MovementModifier charge_mod{};
+    charge_mod.speed_multiplier = kHeavyChargeSlow;
+    charge_mod.allow_sprint = false;
+    for (std::size_t i{0U}; i < kOneSecondTicks; ++i) {
+        ok = check(
+                 game_core::step_player_movement_3d(
+                     charger,
+                     sprint_forward,
+                     0.0F,
+                     empty_arena,
+                     config,
+                     charge_mod) == game_core::ErrorCode::Ok,
+                 "Step with heavy charge modifier succeeds") &&
+             ok;
+    }
+    ok = check(
+             (!charger.sprinting) &&
+                 nearly_equal(charger.velocity.z, -(config.run_speed_mps * kHeavyChargeSlow), kTolerance),
+             "0.45x speed_multiplier with allow_sprint=false caps velocity and suppresses sprint") &&
+         ok;
+
+    // Rooted cast (speed_multiplier = 0.0F) smoothly decelerates running velocity to zero XZ.
+    game_core::MovementModifier root_mod{};
+    root_mod.speed_multiplier = 0.0F;
+    root_mod.allow_sprint = false;
+    for (std::size_t i{0U}; i < kOneSecondTicks; ++i) {
+        (void)game_core::step_player_movement_3d(
+            charger,
+            sprint_forward,
+            0.0F,
+            empty_arena,
+            config,
+            root_mod);
+    }
+    ok = check(
+             nearly_equal(charger.velocity.x, 0.0F, kTolerance) &&
+                 nearly_equal(charger.velocity.z, 0.0F, kTolerance) &&
+                 game_core::step_player_movement_3d(
+                     charger,
+                     sprint_forward,
+                     0.0F,
+                     empty_arena,
+                     config,
+                     neg_mult) == game_core::ErrorCode::InvalidArgument,
+             "speed_multiplier=0.0 decelerates cleanly to zero and invalid modifier is rejected") &&
+         ok;
+
+    return ok;
+}
+
+/**
+ * @brief Verifies crosshair/combat facing locks, instant facing snap, and collision-safe dash.
+ *
+ * @return true if all facing-override and dash-collision assertions pass; false otherwise.
+ */
+[[nodiscard]] bool test_movement_modifier_facing_and_dash() noexcept {
+    bool ok{true};
+    const game_core::MovementConfig config{};
+    const game_core::ArenaGeometry3D empty_arena{};
+
+    // Crosshair mouse-look mode smoothly rotates facing to camera yaw even without RMB held.
+    game_core::Player3DState ch_player{};
+    ch_player.facing_yaw_radians = 0.0F;
+    game_core::InputFrame ch_input{};
+    ch_input.crosshair_cam_active = true;
+    for (std::size_t i{0U}; i < kOneSecondTicks; ++i) {
+        (void)game_core::step_player_movement_3d(
+            ch_player,
+            ch_input,
+            game_core::kHalfPi,
+            empty_arena,
+            config);
+    }
+    ok = check(
+             nearly_equal(ch_player.facing_yaw_radians, game_core::kHalfPi, kTolerance),
+             "crosshair_cam_active smoothly aligns facing_yaw_radians to camera yaw without RMB") &&
+         ok;
+
+    // lock_facing_to_camera aligns facing during strafe; snap_facing_to_camera aligns in 1 tick.
+    game_core::Player3DState cast_player{};
+    cast_player.facing_yaw_radians = 0.0F;
+    game_core::InputFrame strafe_input{};
+    strafe_input.move_right = true;
+    game_core::MovementModifier lock_mod{};
+    lock_mod.lock_facing_to_camera = true;
+    for (std::size_t i{0U}; i < kOneSecondTicks; ++i) {
+        (void)game_core::step_player_movement_3d(
+            cast_player,
+            strafe_input,
+            -game_core::kHalfPi,
+            empty_arena,
+            config,
+            lock_mod);
+    }
+    game_core::Player3DState snap_player{};
+    snap_player.facing_yaw_radians = 0.0F;
+    game_core::MovementModifier snap_mod{};
+    snap_mod.snap_facing_to_camera = true;
+    (void)game_core::step_player_movement_3d(
+        snap_player,
+        game_core::InputFrame{},
+        game_core::kHalfPi,
+        empty_arena,
+        config,
+        snap_mod);
+    ok = check(
+             nearly_equal(cast_player.facing_yaw_radians, -game_core::kHalfPi, kTolerance) &&
+                 nearly_equal(snap_player.facing_yaw_radians, game_core::kHalfPi, kTolerance),
+             "lock_facing_to_camera turns smoothly and snap_facing_to_camera aligns in 1 tick") &&
+         ok;
+
+    // Dash override drives 17.5 m/s along +X, suppresses sprint, and stops flush against wall X=2.
+    game_core::ArenaGeometry3D wall_arena{};
+    wall_arena.blocks[0U] = game_core::StaticBlock3D{
+        game_core::Aabb3D{game_core::Vec3f{2.0F, 0.0F, -5.0F}, game_core::Vec3f{4.0F, 5.0F, 5.0F}},
+        game_core::ColorRgba{120U, 120U, 120U, 255U}};
+    wall_arena.block_count = 1U;
+
+    game_core::Player3DState dasher{};
+    dasher.position = game_core::Vec3f{0.0F, 0.0F, 0.0F};
+    game_core::InputFrame dash_input{};
+    dash_input.sprint_held = true;
+    game_core::MovementModifier dash_mod{};
+    dash_mod.dash_override_active = true;
+    // 17.5 m/s matches starter DodgeDash burst speed.
+    dash_mod.dash_velocity_xz = game_core::Vec3f{17.5F, 0.0F, 0.0F};
+
+    // 15 ticks (~0.25 s at 17.5 m/s = 4.375 m unobstructed) guarantees hitting the wall at x = 2.0.
+    constexpr std::size_t kDashTestTicks{15U};
+    for (std::size_t i{0U}; i < kDashTestTicks; ++i) {
+        (void)game_core::step_player_movement_3d(
+            dasher,
+            dash_input,
+            0.0F,
+            wall_arena,
+            config,
+            dash_mod);
+    }
+    const float expected_flush_x{2.0F - config.player_half_width};
+    ok = check(
+             (!dasher.sprinting) && nearly_equal(dasher.position.x, expected_flush_x, kTolerance) &&
+                 nearly_equal(dasher.velocity.x, 0.0F, kTolerance),
+             "dash_override_active drives burst speed and stops flush at wall without tunneling") &&
+         ok;
+
+    return ok;
+}
+
 }  // namespace
 
 /**
@@ -390,5 +586,7 @@ int main() {
     all_ok = test_camera_relative_movement_facing_and_sprint() && all_ok;
     all_ok = test_jump_physics_platform_coyote_and_buffer() && all_ok;
     all_ok = test_wall_sliding_bounds_and_validation() && all_ok;
+    all_ok = test_movement_modifier_validation_and_speed() && all_ok;
+    all_ok = test_movement_modifier_facing_and_dash() && all_ok;
     return all_ok ? 0 : 1;
 }
