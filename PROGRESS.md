@@ -324,3 +324,16 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * `game_core::get_skill_definition`, `validate_skill_definition`, `skill_id_from_slot`
   * `game_core::sphere_intersects_aabb`, `melee_arc_hits_aabb`, `melee_box_hits_aabb`
   * `test_combat_skills` CTest target
+
+### Issue #49 — Implement fixed-capacity `CombatEntityPool`, `HealthState`/i-frames, and `ProjectilePool` (`combat_entities`)
+* **Date:** 2026-12-26
+* **Changes:**
+  * Added `src/game_core/combat_entities.hpp` and `src/game_core/combat_entities.cpp` in `namespace game_core` defining `EntityFaction`, `EnemyArchetype`, `EnemyAiState`, and trivially copyable `HealthState`, `EnemyEntity`, `CombatEntityPool` (`kMaxEnemies = 16U`), `Projectile3D`, and `ProjectilePool` (`kMaxProjectiles = 32U`).
+  * Implemented `apply_damage` (honoring dead status, active i-frames, HP clamping, and hit-flash), `tick_health_timers`, `compute_enemy_aabb`, `build_default_combat_enemies` (spawning `TrainingDummy` at `(0, 0, -6.5)` and `TelegraphStriker` at `(-6, 0, -12)` clear of all default arena obstacles), `spawn_projectile`, and linear non-homing `step_projectiles` (with swept/endpoint collision against static arena blocks, perimeter bounds, living enemies, and player).
+  * Registered `src/game_core/combat_entities.cpp` in `game_core` and added `test_combat_entities` (`tests/test_combat_entities.cpp`) in `CMakeLists.txt`.
+* **Public Interfaces / CMake Targets Available:**
+  * `game_core::kDefaultHitFlashSeconds` (`0.15F`)
+  * `game_core::EntityFaction`, `EnemyArchetype`, `EnemyAiState`
+  * `game_core::HealthState`, `EnemyEntity`, `CombatEntityPool`, `Projectile3D`, `ProjectilePool`
+  * `game_core::apply_damage`, `tick_health_timers`, `compute_enemy_aabb`, `build_default_combat_enemies`, `spawn_projectile`, `step_projectiles`
+  * `test_combat_entities` CTest target
