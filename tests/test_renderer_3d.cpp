@@ -79,15 +79,21 @@ namespace {
              "Headless Renderer3D renders empty default RenderScene3D") &&
          ok;
 
-    // Populated RenderScene3D from real game_core::tick_3d must render cleanly across frames.
+    // Populated RenderScene3D from real game_core::tick_3d (plus a Sphere orb) must render cleanly.
     game_core::WorldState3D world{};
     game_core::RenderScene3D populated_scene{};
+    game_core::DrawMeshCommand sphere_cmd{};
+    sphere_cmd.mesh_id = game_core::MeshId::Sphere;
+    sphere_cmd.transform.position = game_core::Vec3f{0.0F, 1.2F, -4.0F};
+    sphere_cmd.transform.scale = game_core::Vec3f{0.6F, 0.6F, 0.6F};
+    sphere_cmd.color = game_core::ColorRgba{255U, 210U, 80U, 255U};
     ok = check(
              game_core::init_world_3d(world) == game_core::ErrorCode::Ok &&
                  game_core::tick_3d(world, game_core::InputFrame{}, populated_scene) ==
                      game_core::ErrorCode::Ok &&
+                 populated_scene.push_mesh(sphere_cmd) == game_core::ErrorCode::Ok &&
                  maybe_renderer->render(live_ctx, populated_scene),
-             "Headless Renderer3D renders populated 3D simulation scene") &&
+             "Headless Renderer3D renders populated 3D simulation scene with MeshId::Sphere") &&
          ok;
 
     // Invalid CameraState3D (eye == target) must cause render() to return false cleanly.

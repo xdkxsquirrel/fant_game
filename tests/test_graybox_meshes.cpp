@@ -168,6 +168,65 @@ constexpr float kBoundsTolerance{1.0e-5F};
              "GroundGrid has 4 vertices, 6 CCW indices, and +Y normal") &&
          ok;
 
+    // Test 4: Sphere spans [-0.5, +0.5]^3 at radius 0.5 with outward unit normals and CCW faces.
+    const platform_sdl3::MeshGeometry3D sphere{
+        platform_sdl3::build_mesh_geometry(game_core::MeshId::Sphere)};
+    ok = check(
+             verify_mesh_topology_and_winding(sphere, "Sphere topology and CCW winding"),
+             "Sphere passes topology, unit-normal, and vertex-normal CCW winding checks") &&
+         ok;
+
+    // 0.5F is the canonical unit-diameter sphere radius inscribed in [-0.5, +0.5]^3.
+    constexpr float kSphereRadius{0.5F};
+    // 1.0F / 3.0F averages triangle vertices to compute the outward radial centroid direction.
+    constexpr float kThird{1.0F / 3.0F};
+    bool sphere_surface_ok{true};
+    for (const platform_sdl3::LitVertex3D& v : sphere.vertices) {
+        const game_core::Vec3f pos{v.px, v.py, v.pz};
+        const game_core::Vec3f nrm{v.nx, v.ny, v.nz};
+        const float r{game_core::vec3_length(pos)};
+        const game_core::Vec3f expected_nrm{game_core::normalize_vec3(pos)};
+        const bool within_bounds{
+            (std::fabs(v.px) <= (kSphereRadius + kBoundsTolerance)) &&
+            (std::fabs(v.py) <= (kSphereRadius + kBoundsTolerance)) &&
+            (std::fabs(v.pz) <= (kSphereRadius + kBoundsTolerance))};
+        const bool normal_matches{
+            nearly_equal(nrm.x, expected_nrm.x, kNormalTolerance) &&
+            nearly_equal(nrm.y, expected_nrm.y, kNormalTolerance) &&
+            nearly_equal(nrm.z, expected_nrm.z, kNormalTolerance)};
+        if ((!within_bounds) || (!nearly_equal(r, kSphereRadius, kNormalTolerance)) ||
+            (!normal_matches)) {
+            sphere_surface_ok = false;
+            break;
+        }
+    }
+    ok = check(
+             sphere_surface_ok,
+             "Every Sphere vertex lies on radius 0.5 within [-0.5, 0.5]^3 with outward normal") &&
+         ok;
+
+    bool sphere_outward_faces_ok{true};
+    for (std::size_t i{0U}; i < sphere.indices.size(); i += 3U) {
+        const platform_sdl3::LitVertex3D& v0{sphere.vertices[sphere.indices[i]]};
+        const platform_sdl3::LitVertex3D& v1{sphere.vertices[sphere.indices[i + 1U]]};
+        const platform_sdl3::LitVertex3D& v2{sphere.vertices[sphere.indices[i + 2U]]};
+        const game_core::Vec3f e1{v1.px - v0.px, v1.py - v0.py, v1.pz - v0.pz};
+        const game_core::Vec3f e2{v2.px - v0.px, v2.py - v0.py, v2.pz - v0.pz};
+        const game_core::Vec3f tri_normal{game_core::vec3_cross(e1, e2)};
+        const game_core::Vec3f avg_pos{
+            (v0.px + v1.px + v2.px) * kThird,
+            (v0.py + v1.py + v2.py) * kThird,
+            (v0.pz + v1.pz + v2.pz) * kThird};
+        if (game_core::vec3_dot(tri_normal, avg_pos) <= 0.0F) {
+            sphere_outward_faces_ok = false;
+            break;
+        }
+    }
+    ok = check(
+             sphere_outward_faces_ok,
+             "Every Sphere triangle geometric cross-product faces strictly outward from origin") &&
+         ok;
+
     return ok;
 }
 

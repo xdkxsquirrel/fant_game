@@ -88,8 +88,8 @@ public:
     [[nodiscard]] bool is_headless() const noexcept;
 
 private:
-    // 3U corresponds to the three game_core::MeshId enumerators: Box, CharacterProxy, GroundGrid.
-    static constexpr std::size_t kMeshSlotCount{3U};
+    // 4U corresponds to the four game_core::MeshId enumerators: Box, CharacterProxy, GroundGrid, Sphere.
+    static constexpr std::size_t kMeshSlotCount{4U};
 
     /**
      * @brief Static GPU vertex and index buffers backing a single procedural MeshId.

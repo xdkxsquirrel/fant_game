@@ -19,7 +19,8 @@ namespace game_core {
 enum class MeshId : std::uint8_t {
     Box = 0U,            ///< Unit cube [-0.5, 0.5]^3 scaled via Transform3D::scale.
     CharacterProxy = 1U, ///< Upright character body with forward-facing visor along -Z.
-    GroundGrid = 2U      ///< Unit horizontal ground quad rendered with meter-scale grid lines.
+    GroundGrid = 2U,     ///< Unit horizontal ground quad rendered with meter-scale grid lines.
+    Sphere = 3U          ///< Unit-diameter UV sphere (radius 0.5) inscribed in [-0.5, 0.5]^3.
 };
 
 /**

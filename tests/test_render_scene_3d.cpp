@@ -140,22 +140,33 @@ constexpr float kTolerance{1.0e-5F};
     hero.transform.yaw_radians = game_core::kHalfPi;
     hero.color = game_core::ColorRgba{80U, 200U, 120U, 255U};
 
+    game_core::DrawMeshCommand bolt{};
+    bolt.mesh_id = game_core::MeshId::Sphere;
+    bolt.transform.position = game_core::Vec3f{0.0F, 1.15F, -5.0F};
+    bolt.transform.scale = game_core::Vec3f{0.6F, 0.6F, 0.6F};
+    bolt.color = game_core::ColorRgba{255U, 220U, 80U, 255U};
+
     ok = check(
              scene.push_mesh(ground) == game_core::ErrorCode::Ok &&
-                 scene.push_mesh(hero) == game_core::ErrorCode::Ok && scene.mesh_count() == 2U,
-             "push_mesh stores GroundGrid and CharacterProxy") &&
+                 scene.push_mesh(hero) == game_core::ErrorCode::Ok &&
+                 scene.push_mesh(bolt) == game_core::ErrorCode::Ok && scene.mesh_count() == 3U,
+             "push_mesh stores GroundGrid, CharacterProxy, and Sphere") &&
          ok;
 
     const auto got_ground{scene.get_mesh(0U)};
     const auto got_hero{scene.get_mesh(1U)};
+    const auto got_bolt{scene.get_mesh(2U)};
     ok = check(
-             got_ground.has_value() && got_hero.has_value() &&
+             got_ground.has_value() && got_hero.has_value() && got_bolt.has_value() &&
                  got_ground->mesh_id == game_core::MeshId::GroundGrid &&
                  nearly_equal(got_ground->transform.scale.x, 60.0F, kTolerance) &&
                  got_hero->mesh_id == game_core::MeshId::CharacterProxy &&
                  nearly_equal(got_hero->transform.position.z, -2.5F, kTolerance) &&
-                 got_hero->color.g == 200U && !scene.get_mesh(2U).has_value(),
-             "get_mesh preserves FIFO order, transform, color, and rejects out-of-bounds") &&
+                 got_hero->color.g == 200U &&
+                 got_bolt->mesh_id == game_core::MeshId::Sphere &&
+                 nearly_equal(got_bolt->transform.scale.x, 0.6F, kTolerance) &&
+                 !scene.get_mesh(3U).has_value(),
+             "get_mesh preserves FIFO order, transform, color, Sphere MeshId, and rejects out-of-bounds") &&
          ok;
 
     // Fill mesh buffer to exact capacity and confirm next push returns BufferFull without corruption.
