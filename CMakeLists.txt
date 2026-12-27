@@ -67,6 +67,7 @@ add_library(game_core STATIC
     src/game_core/combat_skills.cpp
     src/game_core/combat_entities.cpp
     src/game_core/player_combat.cpp
+    src/game_core/enemy_ai.cpp
     src/game_core/simulation_3d.cpp
 )
 target_include_directories(game_core PUBLIC src/game_core)
@@ -136,6 +137,10 @@ if(BUILD_TESTING)
     add_executable(test_player_combat tests/test_player_combat.cpp)
     target_link_libraries(test_player_combat PRIVATE game_core game_core_strict_options)
     add_test(NAME test_player_combat COMMAND test_player_combat)
+
+    add_executable(test_enemy_ai tests/test_enemy_ai.cpp)
+    target_link_libraries(test_enemy_ai PRIVATE game_core game_core_strict_options)
+    add_test(NAME test_enemy_ai COMMAND test_enemy_ai)
 
     add_executable(test_simulation_3d tests/test_simulation_3d.cpp)
     target_link_libraries(test_simulation_3d PRIVATE game_core game_core_strict_options)
