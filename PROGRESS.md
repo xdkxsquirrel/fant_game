@@ -383,3 +383,13 @@ Append-only log of completed tasks, architectural decisions, public interfaces, 
   * Expanded `tests/test_simulation_3d.cpp` verifying `EnemyAiConfig` rejection, crosshair reticle & orbit, integrated `QuickSlash`/`ChargedThrust`/`RangedBolt` (including pillar blocking)/`DodgeDash` vs. `TelegraphStriker`, and bit-identical multi-tick combat replay.
 * **Public Interfaces / CMake Targets Available:**
   * Extended `game_core::WorldState3D`, `init_world_3d`, and `tick_3d` integrating full Milestone 3 combat simulation and visuals
+
+### Issue #54 — Wire `skill_pressed` catch-up clearing in `game_client` and run Milestone 3 end-to-end verification
+* **Date:** 2027-01-01
+* **Changes:**
+  * Updated `step_simulation_3d` in `src/platform_sdl3/main.cpp` to clear `step_input.skill_pressed.fill(false)` on multi-step catch-up ticks (`step > 0U`) while preserving `step_input.skill_held` for hold-to-charge skills (`ChargedThrust`).
+  * Updated `game_client` window title to `"Fantasy Game - 3D Skill-Shot Combat Sandbox"`.
+  * Verified full CTest (`22/22`, including `game_client_headless_smoke`, `game_client_invalid_args`, and `game_core_boundary_isolation`), `clang-tidy -p build src/game_core/*.cpp` (0 user-code warnings), and live 5-frame D3D12 `SDL_GPU` execution (`build/game_client.exe --max-frames 5` exited `0` with zero stderr output).
+* **Public Interfaces / CMake Targets Available:**
+  * `game_client` 3D skill-shot combat sandbox executable (`[--headless] [--max-frames <positive-integer>]`)
+  * Milestone 3 (`epic:skillshot-combat-sandbox`) complete across `game_core` and `platform_sdl3`
