@@ -160,8 +160,9 @@ void print_usage(const char* const program_name) noexcept {
 /**
  * @brief Runs fixed-timestep 3D simulation steps for the current host frame.
  *
- * Consumes per-frame one-shot mouse/wheel/jump deltas strictly on step 0 and clears them for
- * any subsequent catch-up steps (step > 0) so drags, wheel ticks, and jump presses never double.
+ * Consumes per-frame one-shot mouse/wheel/jump/skill-press deltas strictly on step 0 and clears
+ * them for any subsequent catch-up steps (step > 0) so drags, wheel ticks, jump presses, and
+ * skill triggers never double while preserving held charge inputs (skill_held).
  *
  * @param world Mutable 3D simulation state advanced by each fixed step.
  * @param base_input Polled input snapshot for the current host frame.
@@ -180,11 +181,13 @@ void print_usage(const char* const program_name) noexcept {
     for (std::uint32_t step{0U}; step < steps; ++step) {
         game_core::InputFrame step_input{base_input};
         step_input.tick_index = tick_index;
+        // Clear one-shot deltas and rising-edge flags on catch-up steps while keeping skill_held.
         if (step > 0U) {
             step_input.look_delta_x = 0.0F;
             step_input.look_delta_y = 0.0F;
             step_input.zoom_delta = 0.0F;
             step_input.jump_pressed = false;
+            step_input.skill_pressed.fill(false);
         }
 
         if (game_core::tick_3d(world, step_input, render_scene) != game_core::ErrorCode::Ok) {
@@ -279,7 +282,7 @@ void print_usage(const char* const program_name) noexcept {
 [[nodiscard]] int run_application(const CliOptions& options) noexcept {
     // Honor explicit --headless or automatic headless fallback when SDL_VIDEODRIVER=dummy.
     platform_sdl3::GpuContextConfig gpu_config{};
-    gpu_config.title = "Fantasy Game - 3D Movement Sandbox";
+    gpu_config.title = "Fantasy Game - 3D Skill-Shot Combat Sandbox";
     gpu_config.width = kWindowWidth;
     gpu_config.height = kWindowHeight;
     gpu_config.resizable = true;
